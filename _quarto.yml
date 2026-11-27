@@ -4,6 +4,7 @@ project:
 
 website:
   title: "Matéo Roinard-Chauvet"
+  favicon: assets/img/favicon.svg
   search: false
   navbar:
     background: "#0C5A85"
@@ -14,6 +15,11 @@ website:
         text: Home
       - href: blog.qmd
         text: Research Notes
+  page-footer:
+    border: true
+    background: light
+    left: "© 2026 Matéo Roinard-Chauvet"
+    right: "Built with [Quarto](https://quarto.org/)"
 
 format:
   html:

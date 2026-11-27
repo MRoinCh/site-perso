@@ -1,5 +1,6 @@
 ---
 title: "Matéo Roinard-Chauvet"
+pagetitle: "Matéo Roinard-Chauvet"
 image: assets/img/profile.png
 about:
   id: hero-heading

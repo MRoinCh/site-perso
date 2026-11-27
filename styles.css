@@ -353,3 +353,23 @@ g[aria-label="tip"] path {
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* --- Pied de page discret --- */
+.nav-footer {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  background-color: #fcfdfe !important;
+  border-top: 1px solid var(--border-subtle) !important;
+  padding-top: 0.8rem;
+  padding-bottom: 0.8rem;
+}
+
+.nav-footer a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.nav-footer a:hover {
+  color: var(--accent-dark);
+  text-decoration: underline;
+}
