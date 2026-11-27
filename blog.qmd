@@ -1,0 +1,10 @@
+---
+title: "Research Notes"
+listing:
+  contents: posts
+  sort: "date desc"
+  type: default
+  categories: false
+  fields: [date, title, subtitle, reading-time]
+page-layout: full
+---

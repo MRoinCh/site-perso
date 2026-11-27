@@ -1,0 +1,355 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Palette équilibrée */
+  --header-bg: #0C5A85;
+  --accent-dark: #0E6391;       
+  --accent-hover: #1782BC;      
+  --accent-soft: #eef5f9;
+  --surface-tint: #f7f9fb;
+
+  --text-main: #24292f;
+  --text-heading: #111827;
+  --text-muted: #57606a;
+  --border-subtle: #e2e8f0;
+
+  /* Surcharge Bootstrap */
+  --bs-primary: #0E6391;
+  --bs-link-color: #0E6391;
+  --bs-link-hover-color: #1782BC;
+}
+
+/* --- Typographie 100 % sans-serif moderne (style Distill) --- */
+body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--text-main);
+  background-color: #fcfdfe;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent-dark);
+  text-decoration: none;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+/* Soulignement discret uniquement sur les liens dans le corps de texte */
+main p a, main li a {
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgba(14, 99, 145, 0.35);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+  text-decoration-color: var(--accent-hover);
+}
+
+h1.title {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 2.05rem;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--text-heading);
+}
+
+.subtitle {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  font-weight: 400;
+  margin-top: 0.4rem;
+}
+
+h2 {
+  font-weight: 600;
+  font-size: 1.28rem;
+  letter-spacing: -0.015em;
+  color: var(--text-heading);
+  margin-top: 2.3rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+h3 {
+  font-weight: 600;
+  font-size: 1.08rem;
+  color: var(--text-heading);
+}
+
+code, pre {
+  font-family: var(--font-mono);
+  font-size: 0.87em;
+}
+
+/* --- Header bleu foncé façon Distill --- */
+.navbar {
+  background-color: var(--header-bg) !important;
+  padding-top: 0.45rem !important;
+  padding-bottom: 0.45rem !important;
+  min-height: 52px !important;
+  box-shadow: 0 1px 4px rgba(7, 59, 87, 0.14);
+}
+
+.navbar-brand {
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.01em;
+}
+
+.navbar-brand:hover {
+  color: rgba(255, 255, 255, 0.9) !important;
+  text-decoration: none;
+}
+
+.navbar .nav-link {
+  color: rgba(255, 255, 255, 0.82) !important;
+  font-size: 0.92rem;
+  font-weight: 400;
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+  transition: color 0.15s ease;
+}
+
+.navbar .nav-link:hover {
+  color: #ffffff !important;
+  text-decoration: none;
+}
+
+.navbar .nav-link.active {
+  color: #ffffff !important;
+  font-weight: 500;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.85);
+}
+
+/* --- Page d'accueil (template Solana) --- */
+.quarto-about-solana .about-image {
+  box-shadow: 0 6px 20px rgba(12, 90, 133, 0.12);
+  border: 1px solid var(--border-subtle);
+}
+
+#hero-heading p,
+.quarto-about-solana .about-contents p {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+/* Boutons Email / GitHub / LinkedIn / CV : bleu profond et compacts */
+.quarto-about-solana .about-links {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  gap: 0.45rem !important;
+  margin-top: 1.1rem !important;
+  justify-content: flex-start !important;
+}
+
+.quarto-about-solana .about-link {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.35rem;
+  width: auto !important;
+  flex: 0 0 auto !important;
+  padding: 0.3rem 0.7rem !important;
+  font-size: 0.83rem !important;
+  font-weight: 500;
+  color: var(--accent-dark) !important;
+  border: 1px solid #b6c8d4 !important;
+  border-radius: 6px !important;
+  background-color: #ffffff;
+  transition: all 0.15s ease;
+}
+
+.quarto-about-solana .about-link:hover {
+  background-color: var(--accent-dark);
+  border-color: var(--accent-dark) !important;
+  color: #ffffff !important;
+  text-decoration: none !important;
+}
+
+@media (max-width: 767.98px) {
+  h1.title {
+    font-size: 1.75rem;
+  }
+
+  .navbar .nav-link.active {
+    border-bottom: none;
+  }
+
+  .quarto-about-solana .about-links {
+    justify-content: center !important;
+  }
+
+  .quarto-about-solana .about-link {
+    padding: 0.25rem 0.58rem !important;
+    font-size: 0.8rem !important;
+  }
+}
+
+/* --- En-tête d'article façon Distill --- */
+#title-block-header {
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 1.4rem;
+  margin-bottom: 1.8rem;
+}
+
+.quarto-title-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 1.1rem;
+}
+
+.quarto-title-meta-contents {
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text-main);
+  font-size: 0.92rem;
+}
+
+/* --- Notes, citations et légendes en marge droite --- */
+.column-margin, .aside, .margin-caption, #quarto-margin-sidebar {
+  font-size: 0.83rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+/* --- Table des matières à gauche --- */
+nav#TOC {
+  font-size: 0.85rem;
+}
+
+nav#TOC .nav-link {
+  color: var(--text-muted) !important;
+  padding-left: 0.65rem;
+  font-weight: 400;
+}
+
+nav#TOC .nav-link.active {
+  color: var(--accent-dark) !important;
+  border-left: 2px solid var(--accent-dark);
+  font-weight: 600;
+}
+
+/* --- Boutons GitHub / PDF dans les billets --- */
+.btn-links {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.8rem;
+}
+
+.btn-links .btn {
+  border-radius: 6px;
+  font-size: 0.83rem;
+  font-weight: 500;
+  padding: 0.34rem 0.8rem;
+}
+
+.btn-outline-primary {
+  color: var(--accent-dark);
+  border-color: var(--accent-dark);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--accent-dark);
+  border-color: var(--accent-dark);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+/* --- Panneau des sliders interactifs (OJS) --- */
+.panel-input {
+  background-color: var(--surface-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 1.15rem 1.4rem;
+  margin-bottom: 1.4rem;
+  font-size: 0.92rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.panel-input form {
+  margin-bottom: 0.65rem;
+  align-items: center;
+}
+
+.panel-input form:last-child {
+  margin-bottom: 0;
+}
+
+.panel-input label {
+  font-weight: 500;
+  color: var(--text-heading);
+  font-size: 0.9rem;
+}
+
+/* Boîtes de valeurs numériques et menus déroulants */
+.panel-input input[type="number"],
+.panel-input select {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  color: var(--text-heading);
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0.3rem 0.55rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.panel-input input[type="number"]:focus,
+.panel-input select:focus {
+  outline: none;
+  border-color: var(--accent-dark);
+  box-shadow: 0 0 0 3px rgba(14, 99, 145, 0.15);
+}
+
+/* Curseur (slider) */
+.panel-input input[type="range"] {
+  accent-color: var(--accent-dark);
+  cursor: pointer;
+}
+
+/* --- Encadrés Callout (Proof Sketch, Notes, etc.) --- */
+div.callout-note.callout {
+  border-left-color: var(--header-bg) !important;
+  border-color: var(--border-subtle);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background-color: var(--surface-tint);
+  overflow: hidden;
+}
+
+div.callout-note.callout-style-default > .callout-header {
+  background-color: var(--accent-soft) !important;
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+/* Recolore l'icône d'information pour qu'elle corresponde à #0C5A85 */
+div.callout-note .callout-icon::before {
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="%230C5A85" viewBox="0 0 16 16"><path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/><path d="m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533L8.93 6.588zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/></svg>') !important;
+}
+
+/* --- Infobulle moderne (coins arrondis) sur les graphes Plot --- */
+g[aria-label="tip"] path {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* --- Équations KaTeX --- */
+.katex-display {
+  margin: 1.4rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}

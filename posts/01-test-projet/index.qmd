@@ -1,0 +1,117 @@
+---
+title: "Phase Transitions in a Toy Learning Model"
+subtitle: "A sandbox research note to test Quarto layout, math, and margin annotations"
+author: "Matéo Roinard-Chauvet"
+date: "2026-11-27"
+# categories: [Statistical Physics, Machine Learning]
+bibliography: references.bib
+---
+
+::: {.btn-links}
+[Code on GitHub](https://github.com/your-username/project-repo){.btn .btn-outline-primary .btn-sm}
+[Technical PDF](/assets/pdf/demo-01.pdf){.btn .btn-outline-secondary .btn-sm}
+:::
+
+## Introduction
+
+In high-dimensional inference problems, macroscopic observables often concentrate around deterministic values in the thermodynamic limit [@zdeborova2016statistical]. Here is an inline equation $\alpha = n / d$, and a margin note^[This is a sidenote rendered automatically in the right margin, similar to distill.pub.].
+
+## Free Entropy
+
+Below is a display equation rendered with KaTeX:
+
+$$\Phi(\alpha) = \lim_{N \to \infty} \frac{1}{N} \mathbb{E} \ln Z_N$$
+
+::: {.callout-note}
+## Proof Sketch
+Callout blocks are useful to highlight theorems, assumptions, or links to the detailed derivations in the accompanying PDF.
+:::
+
+## Interactive Exploration
+
+Use the sliders below to vary the regularization strength $\lambda$ and the label noise $\sigma$ using pre-computed numerical results.
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof lambda = Inputs.range([0.02, 1.0], {
+  value: 0.1,
+  datalist: [0.02, 0.05, 0.1, 0.2, 0.5, 1.0],
+  label: "Regularization (λ)"
+})
+
+// Contraint le slider aux valeurs exactement pré-calculées
+selectedLambda = {
+  const grid = [0.02, 0.05, 0.1, 0.2, 0.5, 1.0];
+  return grid.reduce((a, b) => Math.abs(b - lambda) < Math.abs(a - lambda) ? b : a);
+}
+
+viewof sigma = Inputs.select([0.1, 0.3, 0.5, 0.8], {
+  value: 0.3,
+  label: "Noise level (σ)"
+})
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+data = FileAttachment("data.json").json()
+
+filtered = data.filter(
+  d => Math.abs(d.lambda - selectedLambda) < 1e-6 && Math.abs(d.sigma - sigma) < 1e-6
+)
+
+Plot.plot({
+  height: 400,
+  marginLeft: 65,
+  marginBottom: 52,
+  marginTop: 28,
+  marginRight: 20,
+  grid: true,
+  style: {
+    fontSize: "14px",
+    fontFamily: "Inter, sans-serif",
+    background: "transparent",
+    color: "#24292f"
+  },
+  x: {
+    label: "Sample ratio α = n / d →",
+    labelOffset: 42,
+    domain: [0, 3]
+  },
+  y: {
+    label: "↑ Generalization error",
+    labelOffset: 48,
+    domain: [0, 4]
+  },
+  marks: [
+    Plot.ruleX([1], { stroke: "#94a3b8", strokeWidth: 1.5, strokeDasharray: "5,4" }),
+    Plot.text([{ x: 1.06, y: 3.7, text: "Interpolation threshold (α = 1)" }], {
+      x: "x",
+      y: "y",
+      text: "text",
+      textAnchor: "start",
+      fill: "#57606a",
+      fontSize: 13
+    }),
+    Plot.line(filtered, { x: "alpha", y: "error", stroke: "#0E6391", strokeWidth: 2.5 }),
+    Plot.tip(filtered, Plot.pointerX({
+      x: "alpha",
+      y: "error",
+      fill: "#ffffff",
+      stroke: "#cbd5e1",
+      strokeWidth: 1.5,
+      textPadding: 10,
+      fontSize: 13
+    })),
+    Plot.dot(filtered, Plot.pointerX({
+      x: "alpha",
+      y: "error",
+      fill: "#0E6391",
+      stroke: "#ffffff",
+      strokeWidth: 1.5,
+      r: 4.5
+    }))
+  ]
+})
+```

@@ -1,0 +1,31 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Matéo Roinard-Chauvet"
+  search: false
+  navbar:
+    background: "#0C5A85"
+    foreground: light
+    border: false
+    left:
+      - href: index.qmd
+        text: Home
+      - href: blog.qmd
+        text: Research Notes
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    toc-depth: 3
+    html-math-method: katex
+    lang: en
+    code-copy: true
+    grid:
+      sidebar-width: 220px
+      body-width: 740px
+      margin-width: 280px
+      gutter-width: 1.8rem

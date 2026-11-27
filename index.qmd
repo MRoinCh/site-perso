@@ -1,0 +1,59 @@
+---
+title: "Matéo Roinard-Chauvet"
+image: assets/img/profile.png
+about:
+  id: hero-heading
+  template: solana
+  image-width: 13em
+  image-shape: rounded
+  links:
+    - icon: envelope
+      text: Email
+      href: mailto:mateo.roinard@gmail.com
+    - icon: github
+      text: GitHub
+      href: https://github.com/your-username
+    - icon: linkedin
+      text: LinkedIn
+      href: https://www.linkedin.com/in/mateo-roinard-chauvet/
+    - icon: file-earmark-pdf
+      text: CV (PDF)
+      href: assets/pdf/CV_Mateo_Roinard_Chauvet.pdf
+---
+
+::: {#hero-heading}
+I am a theoretical physics and machine learning student in my fourth year at **École Normale Supérieure Paris-Saclay**, currently completing the **ICFP Master's program** (Theoretical Physics track) at **ENS-PSL** in Paris. Previously, I completed the **MVA Master's program** (*Mathematics, Vision, Learning*).
+
+My research interests lie at the intersection of **statistical physics, mathematics, and machine learning** — using analytical and numerical tools from physics to understand learning dynamics, high-dimensional inference, and generative models. On this site, I also share informal [Research Notes](blog.qmd) on personal side projects.
+:::
+
+## Publications
+
+* **Sketch2Series: Agentic Planning for Time-Series Generation without Paired Text-Series Data**  
+  **M. Roinard-Chauvet**, G. Chambaret.  
+  *NeurIPS Workshop TS-LIMITS*, 2026 *(Accepted)*.
+
+* **Vortex refraction and enhanced vortex velocities at tilted superconductor-normal metal interfaces**  
+  **M. Roinard-Chauvet**\*, A. Deenen\*, D. Grundler.  
+  *Physical Review Research* **8**, L022018 (2026). (\*Equal contribution) — [DOI](https://doi.org/10.1103/ld3z-kkmp)
+
+## Research Experience
+
+* **R&D Intern — Air Liquide** *(Apr – Aug 2026, Jouy-en-Josas)*  
+  Developed flow-matching diffusion models and agentic architectures for industrial time-series simulation and predictive maintenance.
+
+* **Research Intern — LMGN Laboratory, EPFL** *(Apr – Jul 2025, Lausanne)*  
+  Numerical modeling of the dynamical proximity effect between type-II superconductors and normal metals at the nanoscale (COMSOL).
+
+* **Research Intern — CEA** *(May – Jun 2024)*  
+  Extended Python simulations of dynamic dislocation propagation in elastically anisotropic crystals.
+
+* **Mathematics Oral Examiner ("Colleur") — Lycée Sainte-Geneviève** *(2023 – 2024, Versailles)*  
+  Weekly mathematics oral examinations for MPSI preparatory class students.
+
+## Education
+
+* **2026 – 2027** | **M.Sc. in Fundamental Physics (ICFP — Theoretical Physics)**, ENS-PSL, Paris
+* **2025 – 2026** | **M.Sc. in Mathematics, Vision, Learning (MVA)**, ENS Paris-Saclay
+* **2023 – 2025** | **M1 & B.Sc. in Fundamental Physics**, ENS Paris-Saclay
+* **2021 – 2023** | **Preparatory Classes (MPSI / MP\*)**, Lycée Sainte-Geneviève, Versailles
