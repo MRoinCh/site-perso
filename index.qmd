@@ -13,7 +13,7 @@ about:
       href: mailto:mateo.roinard@gmail.com
     - icon: github
       text: GitHub
-      href: https://github.com/your-username
+      href: https://github.com/MRoinCh
     - icon: linkedin
       text: LinkedIn
       href: https://www.linkedin.com/in/mateo-roinard-chauvet/
