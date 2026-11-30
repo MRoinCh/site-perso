@@ -3,6 +3,7 @@ project:
   output-dir: _site
   resources: 
     - "assets/pdf/*.pdf"
+    - "en/index.html"
 
 website:
   title: "Matéo Roinard-Chauvet"
