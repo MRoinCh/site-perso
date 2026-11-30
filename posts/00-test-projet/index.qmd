@@ -3,6 +3,7 @@ title: "Phase Transitions in a Toy Learning Model"
 subtitle: "A sandbox research note to test Quarto layout, math, and margin annotations"
 author: "Matéo Roinard-Chauvet"
 date: "2026-11-27"
+draft: true
 # categories: [Statistical Physics, Machine Learning]
 bibliography: references.bib
 ---

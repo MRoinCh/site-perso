@@ -3,6 +3,7 @@ toc: true
 toc-location: left
 reference-location: margin
 citation-location: margin
-cap-location: margin
+cap-location: bottom
 code-fold: true
 date-format: long
+citation: true

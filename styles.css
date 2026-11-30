@@ -279,9 +279,18 @@ nav#TOC .nav-link.active {
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
+/* --- Alignement vertical uniforme dans les panneaux OJS --- */
 .panel-input form {
-  margin-bottom: 0.65rem;
-  align-items: center;
+  --label-width: 215px;
+}
+
+.panel-input > .cell-output-display,
+.panel-input > .cell-output-display > div,
+.panel-input div[data-nodetype="declaration"],
+.panel-input .observablehq {
+  display: block;
+  width: 100%;
+  max-width: 100%;
 }
 
 .panel-input form:last-child {
@@ -372,4 +381,445 @@ g[aria-label="tip"] path {
 .nav-footer a:hover {
   color: var(--accent-dark);
   text-decoration: underline;
+}
+
+/* --- Menu déroulant sticky au scroll (TOC / Secondary Nav) --- */
+.quarto-secondary-nav {
+  background-color: rgba(252, 253, 254, 0.94) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border-subtle) !important;
+  border-top: none !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+}
+
+.quarto-secondary-nav .quarto-secondary-nav-title {
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-heading);
+}
+
+.quarto-secondary-nav .quarto-btn-toggle {
+  color: var(--accent-dark) !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* --- Suppression du cadre gris autour du TOC latéral au scroll --- */
+#quarto-sidebar,
+#quarto-sidebar.floating,
+.sidebar.sidebar-navigation,
+.sidebar.sidebar-navigation.floating,
+#quarto-sidebar .sidebar-menu-container,
+#quarto-sidebar nav#TOC,
+nav#TOC.toc-active {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* Supprime totalement le cadre et le fond du menu déroulant au scroll */
+#quarto-sidebarnav-toggle,
+#quarto-sidebarnav-toggle .quarto-sidebar-toggle-title,
+#quarto-sidebarnav-toggle .quarto-sidebar-toggle-contents {
+  background-color: white !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Masquer le bouton titre/flèche */
+/* #quarto-sidebarnav-toggle .quarto-sidebar-toggle-title { display: none !important; } */
+#quarto-sidebarnav-toggle .quarto-sidebar-toggle-title {
+  color: var(--text-muted) !important;
+  font-size: 0.84rem;
+  font-weight: 500;
+  padding-left: 0 !important;
+}
+
+
+/* --- Boutons radio (OJS) alignés sur la palette du header --- */
+.panel-input input[type="radio"],
+.panel-input input[type="checkbox"] {
+  accent-color: var(--accent-dark);
+  cursor: pointer;
+}
+
+/* --- Onglets (.panel-tabset) style Distill cohérent avec la palette --- */
+.panel-tabset .nav-tabs {
+  border-bottom: 1px solid var(--border-subtle);
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.panel-tabset .nav-tabs .nav-link {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  font-weight: 500;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 0.45rem 0.9rem;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.panel-tabset .nav-tabs .nav-link:hover {
+  color: var(--accent-hover);
+  border-color: transparent;
+  border-bottom-color: rgba(14, 99, 145, 0.35);
+}
+
+.panel-tabset .nav-tabs .nav-link.active {
+  color: var(--accent-dark);
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid var(--accent-dark);
+}
+
+.panel-tabset .tab-content {
+  border: none;
+  padding: 0.4rem 0 0 0;
+}
+
+/* --- Titres alignés pour les graphes OJS côte à côte --- */
+.ojs-plot-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: end;
+}
+
+.ojs-plot-card {
+  min-width: 0;
+}
+
+.ojs-plot-card figure {
+  margin: 0;
+  width: 100%;
+}
+
+.ojs-plot-card > svg,
+.ojs-plot-card figure > svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.ojs-plot-title {
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  margin: 0 0 0.45rem 0;
+  line-height: 1.3;
+}
+
+@media (max-width: 600px) {
+  .ojs-plot-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}
+
+/* --- Contrôles du schéma interactif (Section 1) --- */
+.anim-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  background-color: var(--surface-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.85rem 1.15rem;
+  margin-bottom: 1.15rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.anim-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+}
+
+.anim-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-sans);
+  font-size: 0.83rem;
+  font-weight: 500;
+  padding: 0.32rem 0.72rem;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: var(--text-heading);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.anim-btn:hover {
+  border-color: var(--accent-dark);
+  color: var(--accent-dark);
+}
+
+.anim-btn-primary {
+  background-color: var(--accent-dark);
+  border-color: var(--accent-dark);
+  color: #ffffff;
+  min-width: 78px;
+  justify-content: center;
+}
+
+.anim-btn-primary:hover {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: #ffffff;
+}
+
+.anim-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.anim-slider-wrap input[type="range"] {
+  flex: 1;
+  min-width: 90px;
+  accent-color: var(--accent-dark);
+  cursor: pointer;
+}
+
+.anim-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.anim-pill {
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.anim-pill:hover,
+.anim-pill.active {
+  border-color: var(--accent-dark);
+  background-color: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.anim-badge {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  white-space: nowrap;
+  width: var(--badge-width, auto);
+  flex: 0 0 var(--badge-width, auto);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* --- Slider discret --- */
+.ojs-discrete-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.65rem;
+}
+
+.ojs-discrete-slider:last-child {
+  margin-bottom: 0;
+}
+
+.ojs-slider-label {
+  font-weight: 500;
+  color: var(--text-heading);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  flex: 0 0 var(--slider-label-width, 215px);
+}
+
+.ojs-discrete-slider input[type="range"] {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 120px;
+  accent-color: var(--accent-dark);
+  cursor: pointer;
+}
+
+.ojs-slider-val {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  width: var(--slider-val-width, 13ch);
+  min-width: var(--slider-val-width, 13ch);
+  max-width: var(--slider-val-width, 13ch);
+  flex: 0 0 var(--slider-val-width, 13ch);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .ojs-discrete-slider {
+    flex-wrap: wrap;
+    gap: 0.4rem 0.7rem;
+  }
+  .ojs-slider-label {
+    flex: 1 1 100%;
+  }
+}
+
+/* --- Texte justifié dans le corps des billets --- */
+main.content p,
+main.content li {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+/* Garde l'alignement à gauche dans les zones étroites (légendes, marges, tableaux, UI) */
+main.content figcaption,
+main.content table,
+main.content .aside,
+main.content .column-margin,
+main.content .margin-caption,
+main.content .panel-input,
+main.content .callout-header {
+  text-align: left;
+  hyphens: none;
+  -webkit-hyphens: none;
+}
+
+/* Repasse en alignement à gauche sur mobile (évite les grands blancs autour du KaTeX) */
+@media (max-width: 600px) {
+  main.content p,
+  main.content li {
+    text-align: left;
+    hyphens: none;
+    -webkit-hyphens: none;
+  }
+}
+
+/* --- Légendes sous les figures (ex. dans les tabsets) harmonisées avec la marge --- */
+figure > figcaption,
+.quarto-float-fig figcaption {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+  text-align: left;
+  margin-top: 0.55rem;
+}
+
+/* --- Liste Research Notes compacte et centrée verticalement --- */
+.quarto-post {
+  padding: 0.9rem 0 !important;
+  margin-bottom: 0 !important;
+}
+
+@media (min-width: 768px) {
+  .quarto-post {
+    align-items: center;
+  }
+}
+
+.quarto-post .metadata,
+.quarto-post .body,
+.quarto-post .thumbnail,
+.quarto-post .thumbnail p {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.quarto-post .thumbnail,
+.quarto-post .thumbnail p {
+  display: flex;
+  align-items: center;
+}
+
+.quarto-post .body .listing-title {
+  margin-top: 0 !important;
+  margin-bottom: 0.25rem !important;
+  font-size: 1.12rem;
+}
+
+.quarto-post .body .listing-subtitle {
+  margin-bottom: 0 !important;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+/* --- Vignettes des billets dans la page Research Notes --- */
+.quarto-post .thumbnail img {
+  object-fit: contain !important;
+  background-color: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 0.4rem;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.quarto-post:hover .thumbnail img {
+  border-color: rgba(14, 99, 145, 0.35);
+  box-shadow: 0 4px 12px rgba(14, 99, 145, 0.08);
+}
+
+/* --- Bloc de citation automatique en bas des billets --- */
+#quarto-appendix.default {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  background-color: transparent;
+}
+
+#quarto-appendix.default .quarto-appendix-heading {
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-heading);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+#quarto-appendix.default .quarto-appendix-contents {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+#quarto-appendix.default pre.sourceCode {
+  background-color: var(--surface-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
 }

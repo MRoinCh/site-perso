@@ -1,10 +1,13 @@
 ---
 title: "Research Notes"
+subtitle: "Self-contained notes and interactive explorations on topics I find interesting—mostly at the intersection of statistical physics and machine learning."
 listing:
   contents: posts
   sort: "date desc"
   type: default
   categories: false
-  fields: [date, title, subtitle, reading-time]
+  fields: [image, date, title, subtitle, reading-time]
+  image-align: right
+  image-height: 115px
 page-layout: full
 ---

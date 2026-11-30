@@ -1,0 +1,515 @@
+---
+title: "Spontaneous Symmetry Breaking in Multi-Head Attention (Part II)"
+subtitle: "Dynamical Mean-Field Theory, critical slowing down, and the role of noise"
+author: "Matéo Roinard-Chauvet"
+date: "2026-11-30"
+draft: false
+bibliography: references.bib
+image: img/fig11_two_time_kernels_alpha_4.0.svg
+---
+
+::: {.btn-links}
+[Code on GitHub](https://github.com/MRoinCh/cross-attention-specialization){.btn .btn-outline-primary .btn-sm}
+[Technical PDF](/assets/pdf/01-multi-head-attention-dmft.pdf){.btn .btn-outline-secondary .btn-sm}
+[Read Part I](/posts/01-attention-specialization-statics/){.btn .btn-outline-secondary .btn-sm}
+:::
+
+In [Part I](/posts/01-attention-specialization-statics/), we used equilibrium statistical mechanics to map out the static phase diagram of our minimal two-head cross-attention model. The replica-symmetric (RS) calculation predicted a continuous specialization transition lifting off at very low sample complexity ($\alpha_{\mathrm{stat}} \approx 0.85$ for $L = 3$, $\beta = 2.5$, $\rho = 0.05$). Yet when we ran L-BFGS from an isotropic random initialization at $d = 500$, runs split bimodally across $\alpha \in [2, 7]$, with many trajectories trapped in spurious local minima far above the global minimum.
+
+Equilibrium thermodynamics cannot explain this **statistical–computational gap** because it only probes the bottom of the landscape, ignoring how gradient-based algorithms actually move through it. In **Part II**, we leave equilibrium behind and derive the exact high-dimensional training trajectories via **Dynamical Mean-Field Theory (DMFT)**. This explains *why* specialization stalls across $\alpha \in [1.5, 5.5]$, clarifies the distinct roles of weight decay $\rho$ and softmax selectivity $\beta$, and reveals why neither isotropic Langevin noise nor constant-step mini-batch SGD closes the gap in high dimension.
+
+## 1. Out of Equilibrium: DMFT Intuition
+
+When training on a fixed (quenched) dataset $\mathcal{D}$ of size $N = \alpha d$, gradient flow reuses the same samples at every time step:
+
+$$\partial_t w_h(t) = -\rho\, w_h(t) - \frac{1}{\sqrt{d}}\sum_{\mu=1}^N \sum_{\ell=1}^L g_{h,\ell}^\mu(t)\, x_\ell^\mu + \eta_h(t),$$
+
+where $g_{h,\ell}^\mu = \beta\,\Delta^\mu A_{h,\ell}^\mu(v_\ell^\mu - z_h^\mu)$ is the local attention force and $\eta_h(t)$ is optional thermal white noise of variance $2T$. Because the weights at time $t$ depend on all past gradients from the same samples, the dynamics is fundamentally **non-Markovian**.
+
+Remarkably, unlike static equilibrium theory, **dynamics does not require the replica trick**. Within the Martin–Siggia–Rose–Janssen–De Dominicis (MSRJD) path-integral formalism, causality ensures that for any realization of the dataset $\mathcal{D}$, the microscopic ODE has a unique trajectory, so the dynamical generating functional is identically normalized: $Z_{\mathrm{dyn}}(\mathcal{D}) = 1$. One can therefore average directly over the disorder $\mathcal{D}$ without taking $n \to 0$.
+
+In the $d \to \infty$ limit, the coupled system of $d$ weight coordinates and $N = \alpha d$ samples decouples into **two mutually coupled effective processes**:
+
+1. **A single typical weight coordinate** $w_a(t)$ (in the symmetric/antisymmetric eigenbasis $a \in \{+, -\}$) driven by a signal drift, colored quenched-sample noise $\xi_a(t)$, and a causal **memory kernel** $M_a(t, s)$ encoding how past weights imprint on present gradients through the dataset.
+2. **A single typical training sample** whose local field $\lambda_{a,\ell}(t)$ differs from an unseen test (cavity) field $\omega_{a,\ell}(t)$ by the cumulative causal reaction of its own past gradients—governed by a **nonlinear Volterra equation**:
+
+$$\lambda_{a,\ell}(t) = \omega_{a,\ell}(t) - \int_0^t \mathrm{d}s\, R_a(t, s)\, g_{a,\ell}\big(\lambda_+(s), \lambda_-(s), \lambda^\star, v\big).$$
+
+Compare this to the static Moreau envelope of Part I ($\tilde{\lambda}_{\mathrm{prox}} = \omega - V g$): the static susceptibility $V$ is promoted to a causal two-time response function $R_a(t, s)$. Crucially, because $R_a(t, s) = 0$ for $s \ge t$, the Volterra equation marches forward in time with no inner non-convex optimization^[This causality also makes the numerical solver exact in discrete time: discretizing gradient flow with explicit Euler step $\Delta t$ yields algebraically exact discrete DMFT equations where the memory kernel $M_{n,m}^{(a)}$ is computed by exact tangent propagation of the $6 \times 6$ softmax Jacobian on GPU—avoiding any ill-conditioned matrix inversion.].
+
+::: {.callout-note}
+## Proof Sketch — MSRJD Derivation & Exact Limits (PDF Sections 3.1–3.4 & Appendices E–G)
+The DMFT equations rigorously unify both theories from Part I as exact limiting cases:
+
+- **Online limit ($\alpha \to \infty$, rescaled time $\tau = \alpha t$):** the Volterra reaction integral, colored noise $\hat{B}$, and retarded memory vanish as $O(\alpha^{-1})$, recovering the deterministic online ODEs of Part I identically.
+- **Equilibrium limit ($t, s \to \infty$, then $T \to 0$):** whenever the dynamics relaxes to an ergodic state obeying the fluctuation–dissipation theorem $R(\tau) = -\frac{1}{T}\partial_\tau C(\tau)\,\Theta(\tau)$, the integrated response identifies with $V = \int_0^\infty R(\tau)\,\mathrm{d}\tau$ and the DMFT system reduces term-by-term to the static RS equations.
+
+Full derivations and the exact discrete-time tangent-propagation algorithm are in [Technical PDF, Sections 3.1–4.1 & Appendices E–G](/assets/pdf/01-multi-head-attention-dmft.pdf).
+:::
+
+## 2. Exact Trajectories and Non-Equilibrium Memory Kernels
+
+To validate our discrete-time DMFT solver ($M_{\mathrm{MC}} = 8000$ with $\mathbb{Z}_2$-antithetic sampling), we compare its predictions directly against full-batch explicit-Euler gradient descent at $d = 1000$ (10 seeds, $\epsilon_0 = 0.05$, $\sigma_0 = 0.5$) across the three regimes uncovered in Part I. Switch between the tabs below:
+
+::: {.panel-tabset .column-page-inset}
+
+### Specialized ($\alpha = 10$)
+
+![Cross-validation of DMFT (solid) vs. finite-$d$ gradient descent at $d = 1000$ (dashed, mean $\pm$ std over 10 seeds) in the easy specialized regime ($\alpha = 10.0$, $\Delta t = 0.025$). Both $\mathcal{E}_{\mathrm{train}}$ and $\mathcal{E}_g$ drop to $0.004$.](img/fig08_dmft_vs_gd_alpha_10.0.svg)
+
+### Slowing Down ($\alpha = 4$)
+
+![Cross-validation of DMFT vs. finite-$d$ gradient descent ($d = 1000$, 10 seeds) inside the critical slowing-down regime ($\alpha = 4.0$, $\Delta t = 0.04$). Rapid interpolation of $\mathcal{E}_{\mathrm{train}} \to 0.01$ starves the gradient signal, stalling $\epsilon(t)$ and leaving $\mathcal{E}_g$ on a plateau near $0.08$.](img/fig09_dmft_vs_gd_alpha_4.0.svg)
+
+### Interpolation ($\alpha = 1$)
+
+![Cross-validation of DMFT vs. finite-$d$ gradient descent ($d = 1000$, 10 seeds) below the specialization threshold ($\alpha = 1.0$, $\Delta t = 0.05$). Training loss collapses to $0.007$ while generalization remains high ($\mathcal{E}_g \approx 0.24$) and $\epsilon(t)$ decays slowly.](img/fig10_dmft_vs_gd_alpha_1.0.svg)
+
+:::
+
+The quantitative match is tight across all three regimes—even capturing the sharp short-time dip in $C_+(t, t)$ and peak in $C_-(t, t)$ around $t \approx 0.05$. At $\alpha = 4.0$, the middle tab directly exposes the microscopic trapping mechanism: **rapid interpolation of the $N = 4d$ quenched samples shrinks the residuals $\Delta^\mu$**, starving the antisymmetric mode of the gradient signal required to complete specialization.
+
+Inspecting the antisymmetric two-time kernels at $\alpha = 4.0$ reveals a classic non-equilibrium signature of this slowing down:
+
+![Two-time functions of the antisymmetric sector at $\alpha = 4.0$: correlation $C_-(t, s)$, causal response $R_-(t, s)$, strictly retarded memory density $M_-^{\mathrm{ret}}(t, s)$ ($s < t$, diagonal masked), and instantaneous friction $\Gamma_-(t) = -M_{n,n}^{(-)}$.](img/fig11_two_time_kernels_alpha_4.0.svg){.column-body-outset}
+
+Two features stand out in these kernels:
+
+- **Aging-like slowing down in $R_-(t, s)$:** the response is strictly causal ($R_- = 0$ for $s \ge t$), and its decay width in $t - s$ broadens noticeably as the waiting time $s$ increases—a direct breakdown of time-translation invariance.
+- **Anti-friction followed by positive Onsager memory:** splitting $M_-(t, s) = -\Gamma_-(t)\,\delta(t-s) + M_-^{\mathrm{ret}}(t, s)\,\Theta(t-s)$ shows that the instantaneous friction starts *negative* ($\Gamma_-(0) \approx -0.78$, reflecting initial local instability) before quickly turning positive ($\Gamma_- \approx 1.1$), trailed by a positive retarded Onsager reaction band.
+
+## 3. Critical Slowing Down and Hyperparameter Trade-Offs
+
+To measure the dynamical instability threshold from a quasi-isotropic initialization ($\epsilon_0 = 10^{-3}$) without Monte-Carlo symmetry-breaking bias, we run an unbiased $\mathbb{Z}_2$-antithetic DMFT sweep across $16$ values of $\alpha \in [0.6, 10.0]$ (averaged over 3 MC seeds at $M_{\mathrm{MC}} = 4000$) and extract the effective linear growth rate $\gamma_{\mathrm{dyn}}(\alpha)$ on a common physical window $t \in [0.8, 1.98]$:
+
+![Unbiased DMFT $\alpha$-sweep from quasi-isotropic initialization ($\epsilon_0 = 10^{-3}$, $L = 3$, $\beta = 2.5$, $\rho = 0.05$): evolution of $\ln(|\epsilon(t)|/\epsilon_0)$, effective growth rate $\gamma_{\mathrm{dyn}}(\alpha)$ vs. the static RS onset ($\alpha_{\mathrm{stat}} \approx 0.85$), and macroscopic state reached at $t = 1.98$.](img/fig12_dmft_alpha_sweep.svg){.column-page-inset}
+
+This resolves the puzzle from Part I:
+
+- The linear growth rate $\gamma_{\mathrm{dyn}}(\alpha)$ crosses zero around **$\alpha \approx 1.3\text{--}1.4$**—slightly above the static RS onset $\alpha_{\mathrm{stat}} \approx 0.85$, because the initial orthogonal variance $C_-(0, 0) = \sigma_0^2 = 0.25$ and early interpolation damp the antisymmetric mode.
+- More importantly, across the wide intermediate window **$\alpha \in [1.5, 5.5]$**, $\ln(|\epsilon(t)|/\epsilon_0)$ flattens rapidly at later times as training residuals vanish. Strong exponential takeoff only emerges for **$\alpha \gtrsim 6$**. Combined with finite-$d$ dataset fluctuations competing against this weak drift, this critical slowing down directly explains the bimodal ERM trapping observed over $\alpha \in [2, 7]$ in Part I.
+
+### Dynamical $\alpha$-Sweep
+
+Slide $\alpha$ from the interpolation phase ($\alpha = 0.6$) through the sluggish critical-slowing-down window ($\alpha \in [1.5, 5.5]$) up to rapid specialization ($\alpha = 10$). The faint gray curves show the full family of trajectories for context.
+
+```{ojs}
+//| echo: false
+dmftData = FileAttachment("dmft_dynamics_explorer.json").json()
+noiseData = FileAttachment("noise_explorer.json").json()
+
+plotTheme = ({
+  navy: "#0E6391",
+  amber: "#D97706",
+  crimson: "#C83E37",
+  teal: "#1F8A70",
+  rule: "#cbd5e1",
+  base: {
+    width: 420,
+    height: 295,
+    marginTop: 32,
+    marginRight: 16,
+    marginLeft: 52,
+    marginBottom: 42,
+    grid: true,
+    style: {
+      fontSize: "12.5px",
+      fontFamily: "Inter, sans-serif",
+      background: "transparent",
+      color: "#57606a"
+    }
+  }
+})
+
+function discreteSlider(values, { label = "", value = values[0], format = (d) => String(d) } = {}) {
+  const labels = values.map(format);
+  const maxChars = Math.max(...labels.map((s) => s.length));
+  const idx0 = Math.max(0, values.findIndex((v) => String(v) === String(value)));
+
+  const el = html`<div class="ojs-discrete-slider" style="--slider-val-width: ${maxChars + 3}ch;">
+    <span class="ojs-slider-label">${label}</span>
+    <input type="range" min="0" max="${values.length - 1}" step="1" value="${idx0}" />
+    <span class="ojs-slider-val">${labels[idx0]}</span>
+  </div>`;
+
+  const input = el.querySelector("input");
+  const out = el.querySelector(".ojs-slider-val");
+  el.value = values[idx0];
+  input.addEventListener("input", () => {
+    const idx = Number(input.value);
+    el.value = values[idx];
+    out.textContent = labels[idx];
+    el.dispatchEvent(new CustomEvent("input", { bubbles: true }));
+  });
+  return el;
+}
+
+```
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof selectedAlpha = discreteSlider(dmftData.alpha_sweep.alphas, {
+  value: 4,
+  label: "Sample complexity (α)",
+  format: (d) => `α = ${Number(d).toFixed(2)}`
+})
+
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+alphaIdx = dmftData.alpha_sweep.alphas.findIndex((a) => Math.abs(a - selectedAlpha) < 1e-6)
+selectedGamma = dmftData.alpha_sweep.gamma_dyn[alphaIdx]
+
+alphaPlotData = {
+  const sw = dmftData.alpha_sweep;
+  const eps0 = sw.eps0;
+  const bg = [];
+  const activeLog = [];
+  const activeMacro = [];
+
+  for (const a of sw.alphas) {
+    const key = String(a);
+    const cur = sw.by_alpha[key];
+    if (!cur) continue;
+    const isSel = Math.abs(a - selectedAlpha) < 1e-6;
+    for (let i = 0; i < cur.t.length; i++) {
+      const logRatio = Math.log(Math.max(cur.eps[i], 1e-9) / eps0);
+      if (isSel) {
+        activeLog.push({ t: cur.t[i], value: logRatio, series: "Selected α" });
+        activeMacro.push({ t: cur.t[i], value: cur.m_s[i], metric: "Overlap mₛ(t)" });
+        activeMacro.push({ t: cur.t[i], value: cur.E_gen[i], metric: "Gen. error" });
+      } else {
+        bg.push({ t: cur.t[i], value: logRatio, group: key, series: "Other α" });
+      }
+    }
+  }
+  return { bg, activeLog, activeMacro };
+}
+
+html`<div class="ojs-plot-grid">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Asymmetry growth (γ<sub>dyn</sub> = ${selectedGamma.toFixed(2)})</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Time t →", domain: [0, 3.5] },
+      y: { label: "↑ ln(|ε(t)| / ε₀)", domain: [-0.15, 2.7] },
+      color: {
+        domain: ["Selected α", "Other α"],
+        range: [plotTheme.crimson, "#cbd5e1"],
+        legend: true
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule, strokeDasharray: "4,3" }),
+        Plot.line(alphaPlotData.bg, { x: "t", y: "value", z: "group", stroke: "#cbd5e1", strokeWidth: 1.1, strokeOpacity: 0.75 }),
+        Plot.line(alphaPlotData.activeLog, { x: "t", y: "value", stroke: plotTheme.crimson, strokeWidth: 2.6 }),
+        Plot.tip(alphaPlotData.activeLog, Plot.pointerX({
+          x: "t", y: "value", stroke: plotTheme.crimson,
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Overlap & generalization (α = ${selectedAlpha})</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Time t →", domain: [0, 3.5] },
+      y: { label: "↑ Value", domain: [0, 0.58] },
+      color: {
+        domain: ["Overlap mₛ(t)", "Gen. error"],
+        range: [plotTheme.navy, plotTheme.teal],
+        legend: true
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule }),
+        Plot.line(alphaPlotData.activeMacro, { x: "t", y: "value", stroke: "metric", strokeWidth: 2.3 }),
+        Plot.tip(alphaPlotData.activeMacro, Plot.pointerX({
+          x: "t", y: "value", stroke: "metric",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+
+```
+
+### Weight Decay $\rho$ vs. Softmax Selectivity $\beta$
+
+Inside the critical zone ($\alpha = 4.0$, $\epsilon_0 = 0.05$), the two key hyperparameters act in qualitatively opposite ways:
+
+* **Weight decay $\rho$ mediates a clean trade-off:** increasing $\rho \in [0.005, 0.25]$ monotonically slows specialization ($\epsilon(T)$ drops from $0.202$ to $0.158$) through the restoring force $-\rho m_-$, yet simultaneously *improves* generalization ($\mathcal{E}_g(T)$ falls from $0.082$ to $0.069$) by suppressing orthogonal overfitting ($S_\pm$).
+* **Softmax inverse temperature $\beta$ exhibits a sharp bell-shaped optimum** around $\beta \in [2.5, 3.0]$ ($\epsilon(T) \approx 0.192$). Overly soft attention ($\beta = 1.0$) weakens the nonlinear instability coupling ($\propto \beta^2$) so specialization stalls, while overly sharp attention ($\beta = 4.5$) triggers rapid early movement followed by premature saturation as softmax derivatives vanish ($A_{h,\ell} \to \{0, 1\}$).
+
+Use the tabs below to inspect both sweeps against the reference trajectory ($\rho = 0.05$, $\beta = 2.5$, dashed):
+
+::: {.panel-tabset .column-body-outset}
+
+### Weight decay $\rho$
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof rhoSelected = discreteSlider(dmftData.hyperparam.rhos, {
+  value: 0.05,
+  label: "Weight decay (ρ)",
+  format: (d) => `ρ = ${d}`
+})
+
+```
+
+```{ojs}
+//| echo: false
+rhoSeries = {
+  const hp = dmftData.hyperparam;
+  const cur = hp.by_rho[String(rhoSelected)];
+  const ref = hp.by_rho["0.05"];
+  const epsData = [];
+  const egData = [];
+  for (let i = 0; i < cur.t.length; i++) {
+    epsData.push({ t: cur.t[i], value: cur.eps[i], series: `ρ = ${rhoSelected}` });
+    egData.push({ t: cur.t[i], value: cur.E_gen[i], series: `ρ = ${rhoSelected}` });
+  }
+  for (let i = 0; i < ref.t.length; i++) {
+    epsData.push({ t: ref.t[i], value: ref.eps[i], series: "Baseline (ρ = 0.05)" });
+    egData.push({ t: ref.t[i], value: ref.E_gen[i], series: "Baseline (ρ = 0.05)" });
+  }
+  return { epsData, egData };
+}
+
+html`<div class="ojs-plot-grid">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Specialization ε(t) at ρ = ${rhoSelected}</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Time t →", domain: [0, 4.8] },
+      y: { label: "↑ Specialization ε(t)", domain: [0.04, 0.22] },
+      color: {
+        domain: [`ρ = ${rhoSelected}`, "Baseline (ρ = 0.05)"], range: [plotTheme.navy, "#94a3b8"], legend: true }, marks: [ Plot.line(rhoSeries.epsData.filter(d => d.series.startsWith("Baseline")), { x: "t", y: "value", stroke: "#94a3b8", strokeWidth: 1.8, strokeDasharray: "5,4" }), Plot.line(rhoSeries.epsData.filter(d => !d.series.startsWith("Baseline")), { x: "t", y: "value", stroke: plotTheme.navy, strokeWidth: 2.5 }), Plot.tip(rhoSeries.epsData, Plot.pointerX({ x: "t", y: "value", stroke: "series", fill: "#ffffff", strokeWidth: 1.5, fontSize: 12 })) ] })} </div> <div class="ojs-plot-card"> <div class="ojs-plot-title">Generalization error E<sub>g</sub>(t) at ρ = ${rhoSelected}</div> ${Plot.plot({ ...plotTheme.base, x: { label: "Time t →", domain: [0, 4.8] }, y: { label: "↑ Generalization error", domain: [0.05, 0.58] }, color: { domain: [`ρ = ${rhoSelected}`, "Baseline (ρ = 0.05)"],
+        range: [plotTheme.crimson, "#94a3b8"],
+        legend: true
+      },
+      marks: [
+        Plot.line(rhoSeries.egData.filter(d => d.series.startsWith("Baseline")), {
+          x: "t", y: "value", stroke: "#94a3b8", strokeWidth: 1.8, strokeDasharray: "5,4"
+        }),
+        Plot.line(rhoSeries.egData.filter(d => !d.series.startsWith("Baseline")), {
+          x: "t", y: "value", stroke: plotTheme.crimson, strokeWidth: 2.5
+        }),
+        Plot.tip(rhoSeries.egData, Plot.pointerX({
+          x: "t", y: "value", stroke: "series",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+
+```
+
+### Softmax selectivity $\beta$
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof betaSelected = discreteSlider(dmftData.hyperparam.betas, {
+  value: 2.5,
+  label: "Softmax selectivity (β)",
+  format: (d) => `β = ${d}`
+})
+
+```
+
+```{ojs}
+//| echo: false
+betaSeries = {
+  const hp = dmftData.hyperparam;
+  const cur = hp.by_beta[String(betaSelected)];
+  const ref = hp.by_beta["2.5"];
+  const curE0 = cur.E_gen[0];
+  const refE0 = ref.E_gen[0];
+  const epsData = [];
+  const egData = [];
+  for (let i = 0; i < cur.t.length; i++) {
+    epsData.push({ t: cur.t[i], value: cur.eps[i], series: `β = ${betaSelected}` });
+    egData.push({ t: cur.t[i], value: cur.E_gen[i] / curE0, series: `β = ${betaSelected}` });
+  }
+  for (let i = 0; i < ref.t.length; i++) {
+    epsData.push({ t: ref.t[i], value: ref.eps[i], series: "Baseline (β = 2.5)" });
+    egData.push({ t: ref.t[i], value: ref.E_gen[i] / refE0, series: "Baseline (β = 2.5)" });
+  }
+  return { epsData, egData };
+}
+
+html`<div class="ojs-plot-grid">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Specialization ε(t) at β = ${betaSelected}</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Time t →", domain: [0, 4.8] },
+      y: { label: "↑ Specialization ε(t)", domain: [0.04, 0.22] },
+      color: {
+        domain: [`β = ${betaSelected}`, "Baseline (β = 2.5)"], range: [plotTheme.amber, "#94a3b8"], legend: true }, marks: [ Plot.line(betaSeries.epsData.filter(d => d.series.startsWith("Baseline")), { x: "t", y: "value", stroke: "#94a3b8", strokeWidth: 1.8, strokeDasharray: "5,4" }), Plot.line(betaSeries.epsData.filter(d => !d.series.startsWith("Baseline")), { x: "t", y: "value", stroke: plotTheme.amber, strokeWidth: 2.5 }), Plot.tip(betaSeries.epsData, Plot.pointerX({ x: "t", y: "value", stroke: "series", fill: "#ffffff", strokeWidth: 1.5, fontSize: 12 })) ] })} </div> <div class="ojs-plot-card"> <div class="ojs-plot-title">Relative error E<sub>g</sub>(t)/E<sub>g</sub>(0) (β = ${betaSelected})</div> ${Plot.plot({ ...plotTheme.base, x: { label: "Time t →", domain: [0, 4.8] }, y: { label: "↑ Relative generalization error", domain: [0, 1.05] }, color: { domain: [`β = ${betaSelected}`, "Baseline (β = 2.5)"],
+        range: [plotTheme.crimson, "#94a3b8"],
+        legend: true
+      },
+      marks: [
+        Plot.line(betaSeries.egData.filter(d => d.series.startsWith("Baseline")), {
+          x: "t", y: "value", stroke: "#94a3b8", strokeWidth: 1.8, strokeDasharray: "5,4"
+        }),
+        Plot.line(betaSeries.egData.filter(d => !d.series.startsWith("Baseline")), {
+          x: "t", y: "value", stroke: plotTheme.crimson, strokeWidth: 2.5
+        }),
+        Plot.tip(betaSeries.egData, Plot.pointerX({
+          x: "t", y: "value", stroke: "series",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+
+```
+
+:::
+
+## 4. Can Stochastic Noise Break the Trap? Langevin vs. Mini-Batch SGD
+
+Faced with critical slowing down across $\alpha \in [1.5, 5.5]$, a natural instinct from low-dimensional physics is to inject noise to escape the plateau. We compare two fundamentally different noise mechanisms at matched physical time $t = n\Delta t$ ($\epsilon_0 = 0.05$, $T_{\max} = 4.0$):
+
+1. **Isotropic thermal noise (DMFT Langevin, $T > 0$):** in low dimensions, thermal agitation helps cross barriers. In high dimension ($d \to \infty$), however, isotropic white noise injects a fraction **$(d - 2)/d \to 1$** of its variance into the subspace *orthogonal* to the 2D teacher plane. Instead of kicking the heads apart, it inflates weight norms $C_\pm$, dilutes the useful gradient, and monotonically raises the generalization error floor $\mathcal{E}_g(t)$^[Direct finite-$d$ Langevin checks at $\alpha = 2.5$ confirm this geometric effect: at $d = 500$, $\epsilon(T)$ decreases with $T$, whereas at low dimension $d = 50$, the $O(T/d)$ noise projection onto the teacher plane produces a modest rise in $|\epsilon(T)|$—though orthogonal variance still inflates $\mathcal{E}_g$ sharply.].
+2. **Anisotropic mini-batch SGD noise ($d = 500$, 60 seeds, $B/N \in \{1.0, 0.25, 0.1, 0.05\}$):** because mini-batch fluctuations are aligned with the data-driven gradient directions, small batches ($B/N = 0.05$) deliver a clear **short-time transient boost** ($t \in [0.2, 1.5]$), especially deep in the slowing-down window ($\alpha = 2.5$). At longer times ($t \to 4$), however, constant-step SGD noise widens seed variance, loses its lead at $\alpha = 4.0$, and leaves $\mathcal{E}_g(t)$ noticeably elevated.
+
+### Langevin Temperature $T$ vs. Mini-Batch Fraction $B/N$
+
+Compare exact high-dimensional DMFT Langevin trajectories against finite-$d$ mini-batch SGD (mean $\pm 1\sigma$ band over 60 seeds) inside the slowing-down window:
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof noiseAlpha = Inputs.radio(["2.5", "4.0"], {
+  value: "2.5",
+  format: (d) => d === "2.5" ? "α = 2.5 (slowing down)" : "α = 4.0 (critical zone)",
+  label: "Regime"
+})
+
+viewof langT = discreteSlider([0, 0.005, 0.02, 0.05], {
+  value: 0.05,
+  label: "DMFT Langevin noise (T)",
+  format: (d) => d === 0 ? "T = 0 (GF)" : `T = ${Number(d).toFixed(3)}`
+})
+
+viewof sgdFrac = discreteSlider([1, 0.25, 0.1, 0.05], {
+  value: 0.05,
+  label: "Mini-batch SGD (B / N)",
+  format: (d) => d === 1 ? "Full-batch" : `B/N = ${Number(d).toFixed(2)}`
+})
+
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+noiseSeries = {
+  const block = noiseData[noiseAlpha];
+  const lang = block.langevin[String(langT)];
+  const gf = block.langevin["0"];
+  const sgd = block.sgd[String(sgdFrac)];
+
+  const langEps = lang.t.map((t, i) => ({ t, value: lang.eps[i], series: `DMFT Langevin (T=${langT})` }));
+  const langEg = lang.t.map((t, i) => ({ t, value: lang.E_gen[i], series: `DMFT Langevin (T=${langT})` }));
+  const gfEps = gf.t.map((t, i) => ({ t, value: gf.eps[i], series: "Gradient flow (T=0)" }));
+  const gfEg = gf.t.map((t, i) => ({ t, value: gf.E_gen[i], series: "Gradient flow (T=0)" }));
+
+  const sgdEps = sgd.t.map((t, i) => ({
+    t,
+    value: sgd.eps_mean[i],
+    lo: sgd.eps_mean[i] - sgd.eps_std[i],
+    hi: sgd.eps_mean[i] + sgd.eps_std[i],
+    series: `SGD d=500 (B/N=${sgdFrac})`
+  }));
+  const sgdEg = sgd.t.map((t, i) => ({
+    t,
+    value: sgd.E_gen_mean[i],
+    lo: sgd.E_gen_mean[i] - sgd.E_gen_std[i],
+    hi: sgd.E_gen_mean[i] + sgd.E_gen_std[i],
+    series: `SGD d=500 (B/N=${sgdFrac})`
+  }));
+
+  const epsDomain = noiseAlpha === "2.5" ? [0.048, 0.115] : [0.048, 0.185];
+  return { langEps, langEg, gfEps, gfEg, sgdEps, sgdEg, epsDomain };
+}
+
+html`<div class="ojs-plot-grid">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Specialization ε(t) (α = ${noiseAlpha})</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Time t →", domain: [0, 4.0] },
+      y: { label: "↑ Specialization ε(t)", domain: noiseSeries.epsDomain },
+      color: {
+        domain: [
+          `DMFT Langevin (T=${langT})`,
+          `SGD d=500 (B/N=${sgdFrac})`,
+          "Gradient flow (T=0)"
+        ],
+        range: [plotTheme.navy, plotTheme.amber, "#94a3b8"],
+        legend: true
+      },
+      marks: [
+        Plot.areaY(noiseSeries.sgdEps, { x: "t", y1: "lo", y2: "hi", fill: plotTheme.amber, fillOpacity: 0.16 }),
+        Plot.line(noiseSeries.gfEps, { x: "t", y: "value", stroke: "#94a3b8", strokeWidth: 1.8, strokeDasharray: "5,4" }),
+        Plot.line(noiseSeries.langEps, { x: "t", y: "value", stroke: plotTheme.navy, strokeWidth: 2.4 }),
+        Plot.line(noiseSeries.sgdEps, { x: "t", y: "value", stroke: plotTheme.amber, strokeWidth: 2.4 }),
+        Plot.tip([...noiseSeries.langEps, ...noiseSeries.sgdEps], Plot.pointerX({
+          x: "t", y: "value", stroke: "series",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Generalization E<sub>g</sub>(t) (α = ${noiseAlpha})</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Time t →", domain: [0, 4.0] },
+      y: { label: "↑ Generalization error", domain: [0.07, 0.58] },
+      color: {
+        domain: [
+          `DMFT Langevin (T=${langT})`,
+          `SGD d=500 (B/N=${sgdFrac})`,
+          "Gradient flow (T=0)"
+        ],
+        range: [plotTheme.navy, plotTheme.amber, "#94a3b8"],
+        legend: true
+      },
+      marks: [
+        Plot.areaY(noiseSeries.sgdEg, { x: "t", y1: "lo", y2: "hi", fill: plotTheme.amber, fillOpacity: 0.16 }),
+        Plot.line(noiseSeries.gfEg, { x: "t", y: "value", stroke: "#94a3b8", strokeWidth: 1.8, strokeDasharray: "5,4" }),
+        Plot.line(noiseSeries.langEg, { x: "t", y: "value", stroke: plotTheme.navy, strokeWidth: 2.4 }),
+        Plot.line(noiseSeries.sgdEg, { x: "t", y: "value", stroke: plotTheme.amber, strokeWidth: 2.4 }),
+        Plot.tip([...noiseSeries.langEg, ...noiseSeries.sgdEg], Plot.pointerX({
+          x: "t", y: "value", stroke: "series",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+
+```
+
+## 5. Global Synthesis and What Comes Next
+
+Combining Parts I and II gives a complete analytical and numerical picture of head specialization in our minimal cross-attention model ($L = 3$, $\beta = 2.5$, $\rho = 0.05$):
+
+| Regime / Theory | Core Tool | Threshold / Scale | Key Phenomenology |
+| :--- | :--- | :--- | :--- |
+| **Online**<br>$\alpha \to \infty$ | Closed ODEs, linear stability | $N_{\mathrm{esc}} \sim \dfrac{d\ln d}{2\eta\gamma}$ | Unstable symmetric plateau $(\gamma > 0)$, logarithmic escape time |
+| **Static**<br>finite $\alpha$ | RS replicas, Moreau envelope | $\alpha_{\mathrm{stat}} \approx 0.85$<br>$(\epsilon \ge 0.02)$ | Continuous 2nd-order transition, early orthogonal decorrelation $(S_- > 0)$ |
+| **DMFT**<br>finite $\alpha$ | MSRJD, Volterra, tangent Picard | $\gamma_{\mathrm{dyn}} = 0$ at $\alpha \approx 1.3\text{--}1.4$;<br>slow $\alpha \in [1.5, 5.5]$;<br>takeoff $\alpha \gtrsim 6$ | Critical slowing down, aging memory kernels, bimodal ERM trapping |
+
+Finally, the contrast uncovered in Section 4 opens a concrete question for future work: at constant learning rate, anisotropic mini-batch noise gives a real early boost to symmetry breaking but pays a late-time generalization penalty. **Can an optimal learning-rate (or batch-size) schedule $\eta(t)$ exploit anisotropic noise early to trigger specialization, then anneal it away to settle cleanly into the specialized basin?** Beyond schedules, generalizing this DMFT framework to $H > 2$ heads and bilinear matrix queries $Q_h \in \mathbb{R}^{d \times d}$ ($\alpha = N / d^2$) offers a direct path toward sequential specialization cascades in deeper attention layers.

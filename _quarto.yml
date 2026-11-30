@@ -4,9 +4,11 @@ project:
 
 website:
   title: "Matéo Roinard-Chauvet"
+  site-url: "https://mateoroinard.fr"
   favicon: assets/img/favicon.svg
   search: false
   navbar:
+    pinned: false
     background: "#0C5A85"
     foreground: light
     border: false
@@ -19,7 +21,11 @@ website:
     border: true
     background: light
     left: "© 2026 Matéo Roinard-Chauvet"
-    right: "Built with [Quarto](https://quarto.org/)"
+    right: 
+      - icon: github
+        href: https://github.com/MRoinCh
+      - icon: envelope
+        href: mailto:mateo.roinard@gmail.com
 
 format:
   html:
