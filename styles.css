@@ -831,3 +831,45 @@ figure > figcaption,
   font-family: var(--font-mono);
   font-size: 0.82rem;
 }
+
+/* --- Ajouts responsive mobile --- */
+
+/* Titre du header : réduit la police sur petit écran */
+@media (max-width: 576px) {
+  .navbar-brand,
+  .navbar-title {
+    font-size: clamp(0.78rem, 4vw, 0.95rem) !important;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .navbar-brand-container {
+    margin-right: 0 !important;
+  }
+}
+
+/* Schéma interactif : passe le badge sur sa propre ligne sur mobile */
+@media (max-width: 600px) {
+  .anim-slider-wrap {
+    flex-wrap: wrap;
+    row-gap: 0.45rem;
+  }
+
+  .anim-badge {
+    width: 100%;
+    max-width: 100%;
+    flex: 1 1 100%;
+    white-space: normal;
+  }
+}
+
+/* Tableaux larges : scroll horizontal local */
+@media (max-width: 767.98px) {
+  main.content table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
