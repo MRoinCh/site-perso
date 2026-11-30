@@ -36,12 +36,6 @@ quarto render
 
 ```
 
-The site is automatically built and deployed to GitHub Pages via GitHub Actions on every push to `main`.
-
-## Authoring Notes
-
-Internal conventions for adding new posts, exporting SVG figures, and reusing OJS interactive components are documented in [`AUTHORING.md`](AUTHORING.md).
-
 ## License
 
 * **Content** (text, research notes, figures, and PDFs): © 2026 Matéo Roinard-Chauvet. All rights reserved.
