@@ -395,7 +395,7 @@ For $L = 2$ tokens, the softmax reduces to a sigmoid of $w_h^\top(x_1 - x_2)$, a
 
 ## 2. The Online Limit: An Unstable Saddle Point
 
-Before introducing finite datasets, consider the **online regime** ($\alpha \to \infty$), where every SGD step draws a fresh sample $(X^\mu, v^\mu)$. Because each sample is independent of the current weights, there is no memory kernel: in the high-dimensional limit $d \to \infty$ (with continuous time $t = \mu / d$), the order parameters $(m, C)$ obey closed deterministic ordinary differential equations (ODEs), shown as the dashed curves in the figure below.
+Before introducing finite datasets, consider the **online regime** ($\alpha \to \infty$), where every SGD step draws a fresh sample $(X^\mu, v^\mu)$. Because each sample is independent of the current weights, there is no memory kernel: in the high-dimensional limit $d \to \infty$ (with continuous time $t = \mu / d$), the order parameters $(m, C)$ obey closed deterministic ordinary differential equations (ODEs) [@saad1995online], shown as the dashed curves in the figure below.
 
 ![Online specialization trajectories ($L = 3$, $\beta = 2.5$, $d = 1000$, $\eta = 0.25$) from isotropic random initialization. Mean $\pm$ std over 20 PyTorch seeds (solid) compared against the closed high-dimensional ODEs (dashed).](img/fig01_online_trajectories.svg){.column-page-inset}
 
@@ -424,7 +424,7 @@ We now fix a quenched training set $\mathcal{D}$ of $N = \alpha d$ examples and 
 
 $$\mathcal{H}(W; \mathcal{D}) = \frac{1}{2}\sum_{\mu=1}^N \Delta_\mu(W)^2 + \frac{\rho}{2}\sum_{h=1}^2 \|w_h\|^2.$$
 
-In the zero-temperature limit ($\beta_{\mathrm{th}} \to \infty$) of the Gibbs measure $Z(\mathcal{D}) = \int \mathrm{d}W\, e^{-\beta_{\mathrm{th}}\mathcal{H}(W;\mathcal{D})}$, a replica-symmetric (RS) calculation reduces the high-dimensional optimization problem to six scalar order parameters $(m_\pm, S_\pm, V_\pm)$ in the symmetric/antisymmetric eigenbasis $e_\pm = \frac{1}{\sqrt{2}}(1, \pm 1)^\top$:
+In the zero-temperature limit ($\beta_{\mathrm{th}} \to \infty$) of the Gibbs measure $Z(\mathcal{D}) = \int \mathrm{d}W\, e^{-\beta_{\mathrm{th}}\mathcal{H}(W;\mathcal{D})}$, a replica-symmetric (RS) calculation [@aubin2018committee] reduces the high-dimensional optimization problem to six scalar order parameters $(m_\pm, S_\pm, V_\pm)$ in the symmetric/antisymmetric eigenbasis $e_\pm = \frac{1}{\sqrt{2}}(1, \pm 1)^\top$:
 
 - $m_+ = 2 m_s$ and $m_- = 2\epsilon$ track alignment with the teacher subspace;
 - $S_\pm = S_{11} \pm S_{12}$ measure the variance of the weights **orthogonal** to the teacher subspace ($S \equiv q - mm^\top$);
@@ -479,7 +479,7 @@ viewof betaInput = Inputs.range([0.6, 4.5], {
   value: 2.5,
   step: 0.1,
   datalist: rsData.grid_2d.betas,
-  label: "Softmax inverse temperature (β)"
+  label: "Softmax selectivity (β)"
 })
 
 ```

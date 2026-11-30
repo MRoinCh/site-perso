@@ -282,6 +282,14 @@ nav#TOC .nav-link.active {
 /* --- Alignement vertical uniforme dans les panneaux OJS --- */
 .panel-input form {
   --label-width: 215px;
+  --input-width: 100%;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.panel-input form > div {
+  flex: 1 1 auto;
+  width: auto !important;
 }
 
 .panel-input > .cell-output-display,
