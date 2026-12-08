@@ -1,0 +1,819 @@
+---
+title: "Spontaneous Symmetry Breaking in Multi-Head Cross-Attention (Part IV)"
+subtitle: "Overparameterization without divergence, geometric frustration, and saddle-to-saddle cascades"
+author: "Matéo Roinard-Chauvet"
+date: "2026-12-05"
+draft: false
+bibliography: references.bib
+image: img/thumb_04_overparam.svg
+---
+
+::: {.article-nav}
+::: {.resource-links}
+[Code on GitHub](https://github.com/MRoinCh/cross-attention-specialization){.btn .btn-outline-primary .btn-sm}
+[Technical PDF](/assets/pdf/01-multi-head-attention-dmft.pdf){.btn .btn-outline-secondary .btn-sm}
+:::
+::: {.series-nav}
+[In this series]{.series-nav-title}
+
+* [Part I — Online saddles, replica statics & the statistical–computational gap](/posts/01-attention-specialization-statics/)
+* [Part II — Dynamical Mean-Field Theory, critical slowing down & noise](/posts/02-attention-specialization-dmft/)
+* [Part III — From $\mathbb{Z}_2$ to $S_K$ symmetry, partial traps & $\alpha/K$ collapse](/posts/03-multihead-sk-complexity/)
+* [Part IV — Overparameterization, geometric frustration & cascades]{.series-current}
+* [Part V — Trainable output weights & pruning–splitting transitions](/posts/05-trainable-weights-pruning/)
+:::
+:::
+
+In [Part III](/posts/03-multihead-sk-complexity/), we saw that scaling matched complexity ($H = K \ge 3$) widens the statistical–computational gap dramatically through Potts–Landau barriers and partial-symmetry traps. Real Transformers, however, are rarely trained at the exact teacher count $H = K$, nor with equally weighted target patterns.
+
+In **Part IV**, we keep uniform fixed output weights $a_h = K/H$ and explore three structural regimes beyond $H = K$:
+
+1. **Commensurable overparameterization ($H = mK$, $m \ge 2$):** adding redundant twin heads cures bimodal ERM traps and divides Gauss–Newton friction by $m$, while saturating onto a **finite $m \to \infty$ mean-field limit**.
+2. **Incommensurable geometric frustration ($H = 3, K = 2$):** when $K$ does not divide $H$, exact recovery is impossible and the heads settle into a frustrated fixed point with overshoot and repulsion.
+3. **Hierarchical saddle-to-saddle cascades ($K = 4$):** unequal teacher norms break $S_K$ explicitly, turning simultaneous specialization into a sequential staircase of saddle escapes.
+
+## 1. Overparameterization ($H = mK$): The Wreath-Product Symmetry $S_K \wr S_m$
+
+Consider $K \ge 2$ orthonormal teacher vectors and $H = mK$ student heads ($m \ge 1$ twins per teacher). To ensure a well-defined mean-field limit $m \to \infty$ in which the $L_2$ penalty of a balanced specialized solution stays independent of $H$, we normalize the output weights to $a_h = K/H = 1/m$ and scale the weight decay as $\rho_H = \rho_0 / m$:
+
+$$\begin{aligned}
+\hat{y}(X, v) &= \frac{1}{m}\sum_{h=1}^{H} z_h(X, v), \qquad y(X, v) = \sum_{k=1}^{K} z_k^\star(X, v), \\
+\mathcal{H}(W; \mathcal{D}) &= \frac{1}{2}\sum_{\mu=1}^N \Delta_\mu(W)^2 + \frac{\rho_0}{2m}\sum_{h=1}^{H}\|w_h\|^2.
+\end{aligned}$$
+
+Introducing the rescaled time $\tilde{t} \equiv t / m$ keeps the microscopic gradient flow $O(1)$ for all $m \ge 1$.
+
+### Visualizing the Wreath-Product Symmetry ($S_K \wr S_m$)
+
+When $H = mK$, the student heads organize into $K$ **clusters of $m$ twin heads** ($h = (c, r)$ with $c \in \{1, \dots, K\}$ and $r \in \{1, \dots, m\}$). The system is invariant under two nested permutation symmetries—the **wreath product** $S_K \wr S_m = (S_m)^K \rtimes S_K$:
+
+1. **Intra-cluster twin symmetry ($(S_m)^K$):** permuting twin heads inside any cluster leaves that cluster's average output $\bar{z}_c = \frac{1}{m}\sum_{r=1}^m z_{c,r}$ unchanged.
+2. **Inter-cluster symmetry ($S_K$):** permuting entire clusters jointly with their assigned teachers leaves the loss invariant.
+
+This activates a **third irreducible order parameter** alongside $(m_+, m_{\mathrm{spec}}, S_+, S_{\mathrm{spec}})$ from Part III: the **intra-cluster dispersion $S_{\mathrm{intra}}$** (multiplicity $d_{\mathrm{intra}} = K(m - 1)$), measuring how much twin heads assigned to the same teacher spread apart in directions orthogonal to the teacher subspace.
+
+Toggle between the two symmetries below for $H = 6, K = 3$ ($m = 2$ twins per cluster):
+
+```{ojs}
+//| echo: false
+mhPhase = FileAttachment("multihead_phase_explorer.json").json()
+dmft3Data = FileAttachment("multihead_dmft_3modes.json").json()
+animData = FileAttachment("multihead_2d_animation.json").json()
+
+plotTheme = ({
+  navy: "#0E6391",
+  amber: "#D97706",
+  crimson: "#C83E37",
+  teal: "#1F8A70",
+  purple: "#6D28D9",
+  slate: "#64748B",
+  rule: "#cbd5e1",
+  base: {
+    width: 420,
+    height: 295,
+    marginTop: 32,
+    marginRight: 16,
+    marginLeft: 52,
+    marginBottom: 42,
+    grid: true,
+    style: {
+      fontSize: "12.5px",
+      fontFamily: "Inter, sans-serif",
+      background: "transparent",
+      color: "#57606a"
+    }
+  }
+})
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+symmetryInspector = {
+  let symMode = "Sm"; // "Sm" | "SK"
+  const cCols = ["#0E6391", "#D97706", "#1F8A70"];
+  const colXs = [180, 360, 540];
+
+  const root = document.createElement("div");
+  root.innerHTML = `
+    <div class="anim-controls" style="max-width: 700px; margin: 0 auto 0.9rem auto;">
+      <div class="anim-row" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:0.55rem;">
+        <span style="font-size:0.84rem; color:#57606a; white-space:nowrap;">Highlight symmetry:</span>
+        <button type="button" class="anim-pill active" data-sym="Sm" style="white-space:nowrap;">Twin swaps (<i>S</i><sub>m</sub>)</button>
+        <button type="button" class="anim-pill" data-sym="SK" style="white-space:nowrap;">Cluster–teacher swaps (<i>S</i><sub>K</sub>)</button>
+      </div>
+    </div>
+    <div class="ojs-plot-card" style="max-width: 700px; margin: 0 auto;">
+      <div class="ojs-plot-title" style="text-align:center;">Wreath-product symmetry <i>S</i><sub>3</sub> ≀ <i>S</i><sub>2</sub> (<i>H</i> = 6 student heads, <i>K</i> = 3 teachers)</div>
+      <svg data-role="svg-sym" viewBox="0 0 650 295" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div data-role="caption" style="text-align:center; font-size:0.84rem; color:#57606a; margin-top:0.25rem;"></div>
+    </div>
+  `;
+
+  const svgEl = root.querySelector('[data-role="svg-sym"]');
+  const capEl = root.querySelector('[data-role="caption"]');
+  const btns = Array.from(root.querySelectorAll("[data-sym]"));
+
+  function bracePath(x, yTop, yBot) {
+    const ym = 0.5 * (yTop + yBot);
+    const r = 7;
+    return `M ${x + r} ${yTop} Q ${x} ${yTop} ${x} ${yTop + r} L ${x} ${ym - r} Q ${x} ${ym} ${x - r} ${ym} Q ${x} ${ym} ${x} ${ym + r} L ${x} ${yBot - r} Q ${x} ${yBot} ${x + r} ${yBot}`;
+  }
+
+  function render() {
+    btns.forEach((b) => b.classList.toggle("active", b.dataset.sym === symMode));
+    capEl.innerHTML = symMode === "Sm"
+      ? "<i>S</i><sub>m</sub> symmetry: swapping twin heads inside any cluster leaves its average output z̄<sub>c</sub> = ½(z<sub>c,a</sub> + z<sub>c,b</sub>) invariant."
+      : "<i>S</i><sub>K</sub> symmetry: permuting clusters jointly with their assigned teachers leaves the macroscopic loss invariant.";
+
+    let body = "";
+
+    // Left vertical braces labeling Teachers (top) and Student clusters (bottom)
+    body += `<path d="${bracePath(96, 50, 98)}" fill="none" stroke="#94a3b8" stroke-width="1.6"/>`;
+    body += `<text x="82" y="71" text-anchor="end" font-size="11.5" font-weight="600" fill="#334155">Teachers</text>`;
+    body += `<text x="82" y="86" text-anchor="end" font-size="10.5" fill="#64748b">(K = 3)</text>`;
+
+    body += `<path d="${bracePath(96, 138, 224)}" fill="none" stroke="#94a3b8" stroke-width="1.6"/>`;
+    body += `<text x="82" y="177" text-anchor="end" font-size="11.5" font-weight="600" fill="#334155">Students</text>`;
+    body += `<text x="82" y="192" text-anchor="end" font-size="10.5" fill="#64748b">(H = 6)</text>`;
+
+    for (let c = 0; c < 3; c++) {
+      const cx = colXs[c];
+      const col = cCols[c];
+      const idx = c + 1;
+
+      body += `<circle cx="${cx}" cy="74" r="22" fill="#ffffff" stroke="${col}" stroke-width="2.5"/>`;
+      body += `<text x="${cx}" y="79" text-anchor="middle" font-size="14" font-weight="600" fill="${col}">w${idx}⋆</text>`;
+
+      body += `<line x1="${cx}" y1="98" x2="${cx}" y2="136" stroke="${col}" stroke-width="2.0" stroke-opacity="0.7"/>`;
+
+      body += `<rect x="${cx - 64}" y="138" width="128" height="84" rx="12" fill="${col}" fill-opacity="0.07" stroke="${col}" stroke-width="1.6" stroke-dasharray="5,3"/>`;
+      body += `<text x="${cx}" y="241" text-anchor="middle" font-size="12.5" font-weight="600" fill="${col}">Cluster ${idx}</text>`;
+
+      body += `<circle cx="${cx - 28}" cy="188" r="17" fill="${col}" fill-opacity="0.92"/>`;
+      body += `<text x="${cx - 28}" y="193" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">${idx}a</text>`;
+
+      body += `<circle cx="${cx + 28}" cy="188" r="17" fill="${col}" fill-opacity="0.65" stroke="${col}" stroke-width="1.5"/>`;
+      body += `<text x="${cx + 28}" y="193" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">${idx}b</text>`;
+
+      if (symMode === "Sm") {
+        body += `<path d="M ${cx - 25} 166 Q ${cx} 142 ${cx + 25} 166" fill="none" stroke="${col}" stroke-width="2.2" marker-start="url(#dbl-${c})" marker-end="url(#dbl-${c})"/>`;
+        body += `<text x="${cx}" y="151" text-anchor="middle" font-size="11" font-weight="600" fill="${col}">S₂</text>`;
+      }
+    }
+
+    if (symMode === "SK") {
+      const pairs = [[180, 360], [360, 540]];
+      for (const [x1, x2] of pairs) {
+        const xm = 0.5 * (x1 + x2);
+        body += `<path d="M ${x1 + 26} 248 Q ${xm} 288 ${x2 - 26} 248" fill="none" stroke="#C83E37" stroke-width="2.3" marker-start="url(#dbl-sk)" marker-end="url(#dbl-sk)"/>`;
+        body += `<text x="${xm}" y="284" text-anchor="middle" font-size="11.5" font-weight="600" fill="#C83E37">S₃</text>`;
+        body += `<path d="M ${x1 + 24} 54 Q ${xm} 18 ${x2 - 24} 54" fill="none" stroke="#C83E37" stroke-width="1.9" stroke-dasharray="4,3" stroke-opacity="0.8" marker-start="url(#dbl-sk)" marker-end="url(#dbl-sk)"/>`;
+      }
+    }
+
+    const markers = cCols.map((col, c) => `
+      <marker id="dbl-${c}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="${col}"/>
+      </marker>
+    `).join("") + `
+      <marker id="dbl-sk" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#C83E37"/>
+      </marker>
+    `;
+
+    svgEl.innerHTML = `
+      <defs>${markers}</defs>
+      <g font-family="Inter, sans-serif">${body}</g>
+    `;
+  }
+
+  btns.forEach((b) => b.addEventListener("click", () => {
+    symMode = b.dataset.sym;
+    render();
+  }));
+
+  render();
+  return root;
+}
+```
+
+### A Finite Mean-Field Limit ($m \to \infty$)
+
+In unregularized linear models, adding parameters inflates variance near interpolation. Here, under the normalized scaling $a_h = 1/m$ and $\rho_H = \rho_0 / m$, something much cleaner happens: as $m \to \infty$ at fixed $\alpha$, each cluster of $m$ twin heads forms a Gaussian cloud of finite variance $S_{\mathrm{intra}}^\infty(\alpha) = O(1)$ around its barycenter $\bar{\omega}_c$. By the law of large numbers, the cluster's average output converges to a **Gaussian-smoothed attention map**, so the statistical cost of overparameterization **saturates** onto a finite $m \to \infty$ equilibrium curve rather than diverging.
+
+Explore this mean-field saturation below by varying $K \in \{2, 3\}$ and the student head count $H = mK$:
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof ovK = Inputs.radio([2, 3], {
+  value: 2,
+  format: (d) => `K = ${d} teachers`,
+  label: "Teacher heads"
+})
+```
+
+```{ojs}
+//| echo: false
+ovHOptions = ovK === 2
+  ? [4, 8, 16].filter((H) => mhPhase.rs_overparam.by_cfg[`K2_H${H}`])
+  : [6, 9, 12].filter((H) => mhPhase.rs_overparam.by_cfg[`K3_H${H}`])
+```
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof ovH = Inputs.radio(ovHOptions, {
+  value: ovHOptions[0],
+  format: (H) => `H = ${H} (m = ${H / ovK})`,
+  label: "Student heads"
+})
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+ovSeries = {
+  const aSk = mhPhase.rs_sk.alphas;
+  const base = mhPhase.rs_sk.by_K[String(ovK)];
+  const aOv = mhPhase.rs_overparam.alphas;
+  const cur = mhPhase.rs_overparam.by_cfg[`K${ovK}_H${ovH}`];
+
+  const mData = [
+    ...aSk.map((a, i) => ({ alpha: a, value: base.m_spec[i], series: `H = ${ovK} (m = 1)` })),
+    ...aOv.map((a, i) => ({ alpha: a, value: cur.m_spec[i], series: `H = ${ovH} (m = ${ovH / ovK})` }))
+  ];
+  const sData = [
+    ...aSk.map((a, i) => ({ alpha: a, value: base.S_spec[i], series: `H = ${ovK}: S_spec` })),
+    ...aOv.map((a, i) => ({ alpha: a, value: cur.S_intra[i], series: `H = ${ovH}: S_intra` }))
+  ];
+  return { mData, sData };
+}
+
+html`<div class="ojs-plot-grid">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Specialization m<sub>spec</sub>(α): H = ${ovH} vs H = ${ovK}</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Sample complexity α = N / d →", domain: [0.4, 12.2] },
+      y: { label: "↑ Specialization m_spec", domain: [0, 1.0] },
+      color: {
+        domain: [`H = ${ovH} (m = ${ovH / ovK})`, `H = ${ovK} (m = 1)`],
+        range: [plotTheme.crimson, plotTheme.navy],
+        legend: true,
+        columns: 2
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule }),
+        Plot.line(ovSeries.mData.filter(d => d.series.includes("m = 1)")), {
+          x: "alpha", y: "value", stroke: plotTheme.navy, strokeWidth: 2.0, strokeDasharray: "6,4"
+        }),
+        Plot.line(ovSeries.mData.filter(d => !d.series.includes("m = 1)")), {
+          x: "alpha", y: "value", stroke: plotTheme.crimson, strokeWidth: 2.5
+        }),
+        Plot.tip(ovSeries.mData, Plot.pointerX({
+          x: "alpha", y: "value", stroke: "series",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Intra-cluster dispersion S<sub>intra</sub> vs S<sub>spec</sub></div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Sample complexity α = N / d →", domain: [0.4, 12.2] },
+      y: { label: "↑ Orthogonal variance", domain: [0, ovK === 2 ? 0.17 : 0.26] },
+      color: {
+        domain: [`H = ${ovH}: S_intra`, `H = ${ovK}: S_spec`],
+        range: [plotTheme.amber, plotTheme.navy],
+        legend: true,
+        columns: 2
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule }),
+        Plot.line(ovSeries.sData.filter(d => d.series.includes("S_spec")), {
+          x: "alpha", y: "value", stroke: plotTheme.navy, strokeWidth: 2.0, strokeDasharray: "6,4"
+        }),
+        Plot.line(ovSeries.sData.filter(d => d.series.includes("S_intra")), {
+          x: "alpha", y: "value", stroke: plotTheme.amber, strokeWidth: 2.5
+        }),
+        Plot.tip(ovSeries.sData, Plot.pointerX({
+          x: "alpha", y: "value", stroke: "series",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+```
+
+### Collapse of Bimodal Traps and $1/m$ Friction Reduction
+
+While the equilibrium cost saturates modestly, the **algorithmic benefit** is dramatic. In isotropic finite-$d$ ERM ($d = 350$), doubling the heads from $H = 2$ to $H = 4$ ($K = 2$) completely eliminates bimodal trapping above $\alpha \approx 5.5$; at $K = 2, \alpha = 4.0$, increasing $H \in \{2, 4, 8, 16\}$ continuously merges the sharply bimodal distribution into a tight unimodal cluster right on top of the 3-mode RS mean-field plateau.
+
+![Commensurable overparameterization in isotropic finite-$d$ ERM ($d = 350$): collapse of bimodality for $(K = 2, H = 4)$ (left); lowering of the trapped branch for $(K = 3, H = 6)$ vs. $H = 3$ ($1800$ runs, center); violin distributions across $H \in \{2, 4, 8, 16\}$ at $K = 2, \alpha = 4.0$ merging onto the finite 3-mode RS mean-field plateau (right).](img/fig20_erm_overparam_and_meanfield.svg){.column-page-inset}
+
+Exact 3-mode DMFT explains the dynamical mechanism behind this landscape smoothing: projecting the multi-head softmax Jacobian onto the three sectors shows that while the symmetry-breaking residual curvature is **invariant under $m$**, the noise-induced Gauss–Newton curvature is **divided by $m$** on both $\Pi_{\mathrm{spec}}$ and $\Pi_{\mathrm{intra}}$. At $H = 4$ ($m = 2$), instantaneous friction drops by $\sim 40\%$ relative to $H = 2$, while initial anti-friction stays intact.
+
+::: {.callout-note}
+## Proof Sketch — Finite $m \to \infty$ Limit & $1/m$ Jacobian Projection (PDF Section 6.1–6.2 & Appendix I.1–I.2)
+Rescaling $\bar{S}_+ = S_+/m$ and $\bar{S}_{\mathrm{spec}} = S_{\mathrm{spec}}/m$ keeps every term of the 3-mode RS free energy $O(1)$ as $m \to \infty$, closing $S_{\mathrm{intra}}^\infty$ onto a finite fixed point. Dynamically, decomposing each head's gradient into cluster mean plus intra-cluster fluctuation $\phi_{c,r} = \bar{\phi}_c + \delta\phi_{c,r}$ gives $\frac{1}{d_{\mathrm{intra}}}\operatorname{Tr}(\Pi_{\mathrm{intra}} J_{\mathrm{GN}}) = \frac{1}{m}\widehat{\operatorname{Var}}_{\mathrm{intra}}(\phi)$, directly proving the $1/m$ Gauss–Newton friction reduction. See [Technical PDF, Section 6 & Appendix I.1–I.2](/assets/pdf/01-multi-head-attention-dmft.pdf).
+:::
+
+Inspect the exact 3-mode DMFT trajectories for $(K = 2, H = 4)$ below, directly compared against the $H = 2$ baseline (dashed) on both specialization and instantaneous friction:
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof dmft3Alpha = Inputs.radio(dmft3Data.alphas, {
+  value: dmft3Data.alphas[dmft3Data.alphas.length - 1],
+  format: (a) => `α = ${a}`,
+  label: "Sample complexity"
+})
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+dmft3Series = {
+  const cur = dmft3Data.by_alpha[String(dmft3Alpha)];
+  const modesData = [
+    ...cur.t.map((t, i) => ({ t, value: cur.m_spec[i], metric: "H = 4: m_spec" })),
+    ...cur.t.map((t, i) => ({ t, value: cur.C_spec[i], metric: "H = 4: C_spec" })),
+    ...cur.t.map((t, i) => ({ t, value: cur.C_intra[i], metric: "H = 4: C_intra" }))
+  ];
+  const h2Mspec = cur.h2_ref
+    ? cur.h2_ref.t.map((t, i) => ({ t, value: cur.h2_ref.m_spec[i], metric: "H = 2: 2ε (baseline)" }))
+    : [];
+  const fricData = [
+    ...cur.t.map((t, i) => ({ t, value: cur.gamma_spec[i], metric: "H = 4: Γ_spec" })),
+    ...cur.t.map((t, i) => ({ t, value: cur.gamma_intra[i], metric: "H = 4: Γ_intra" }))
+  ];
+  const h2Fric = cur.h2_ref
+    ? cur.h2_ref.t.map((t, i) => ({ t, value: cur.h2_ref.gamma_m[i], metric: "H = 2: Γ₋ (baseline)" }))
+    : [];
+  const tMax = cur.t[cur.t.length - 1];
+  return { modesData, h2Mspec, fricData, h2Fric, tMax };
+}
+
+html`<div class="ojs-plot-grid">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">3-mode DMFT observables (H = 4, α = ${dmft3Alpha})</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Rescaled time t̃ = t / 2 →", domain: [0, dmft3Series.tMax] },
+      y: { label: "↑ Value", domain: [0.05, 0.5] },
+      color: {
+        domain: dmft3Series.h2Mspec.length
+          ? ["H = 4: m_spec", "H = 2: 2ε (baseline)", "H = 4: C_spec", "H = 4: C_intra"]
+          : ["H = 4: m_spec", "H = 4: C_spec", "H = 4: C_intra"],
+        range: dmft3Series.h2Mspec.length
+          ? [plotTheme.crimson, plotTheme.slate, plotTheme.navy, plotTheme.amber]
+          : [plotTheme.crimson, plotTheme.navy, plotTheme.amber],
+        legend: true,
+        columns: 2
+      },
+      marks: [
+        ...(dmft3Series.h2Mspec.length ? [
+          Plot.line(dmft3Series.h2Mspec, { x: "t", y: "value", stroke: plotTheme.slate, strokeWidth: 2.1, strokeDasharray: "4,4" })
+        ] : []),
+        Plot.line(dmft3Series.modesData, { x: "t", y: "value", stroke: "metric", strokeWidth: 2.3 }),
+        Plot.tip([...dmft3Series.modesData, ...dmft3Series.h2Mspec], Plot.pointerX({
+          x: "t", y: "value", stroke: "metric",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title">Gauss–Newton friction reduction (α = ${dmft3Alpha})</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Rescaled time t̃ = t / 2 →", domain: [0, dmft3Series.tMax] },
+      y: { label: "↑ Instantaneous friction Γ(t̃)", domain: [-0.85, 1.25] },
+      color: {
+        domain: dmft3Series.h2Fric.length
+          ? ["H = 4: Γ_spec", "H = 4: Γ_intra", "H = 2: Γ₋ (baseline)"]
+          : ["H = 4: Γ_spec", "H = 4: Γ_intra"],
+        range: dmft3Series.h2Fric.length
+          ? [plotTheme.crimson, plotTheme.amber, plotTheme.navy]
+          : [plotTheme.crimson, plotTheme.amber],
+        legend: true,
+        columns: 2
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule, strokeDasharray: "4,3" }),
+        ...(dmft3Series.h2Fric.length ? [
+          Plot.line(dmft3Series.h2Fric, { x: "t", y: "value", stroke: plotTheme.navy, strokeWidth: 2.1, strokeDasharray: "4,4" })
+        ] : []),
+        Plot.line(dmft3Series.fricData, { x: "t", y: "value", stroke: "metric", strokeWidth: 2.3 }),
+        Plot.tip([...dmft3Series.fricData, ...dmft3Series.h2Fric], Plot.pointerX({
+          x: "t", y: "value", stroke: "metric",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+```
+
+## 2. When Symmetry Breaks: Geometric Frustration and Saddle-to-Saddle Cascades
+
+So far, we assumed $H$ is an integer multiple of $K$ and all teachers have equal norm. Relaxing either condition uncovers two classic condensed-matter phenomena in attention dynamics.
+
+### Geometric Frustration ($H = 3, K = 2$, $a_h = 2/3$)
+
+With uniform fixed output weights $a_h = K/H$, exact recovery ($\mathcal{E}_g = 0$) is possible **if and only if $K$ divides $H$**. For $H = 3$ student heads trying to match $K = 2$ teachers ($a_h = 2/3$), the target attention value $1$ lies strictly between $\frac{2}{3}$ and $\frac{4}{3}$, enforcing an irreducible approximation floor.
+
+Instead of simply assigning two heads to $w_1^\star, w_2^\star$ and leaving the third idle, the three heads settle into a **geometrically frustrated fixed point**: two heads specialize *past* their respective teachers (overshoot $\mu_\parallel > 1$) while slightly repelling the opposite teacher ($\mu_\perp < 0$), and the third head remains pinned on the symmetric diagonal ($\mu_s = 1/2$). A small-$\beta$ expansion gives the exact coordinates:
+
+$$\mu_\parallel = \frac{2 + \sqrt{6}}{4} \approx 1.1124, \qquad \mu_\perp = \frac{2 - \sqrt{6}}{4} \approx -0.1124, \qquad \mu_s = \frac{1}{2},$$
+
+cancelling the attention error up to $O(\beta^2)$ (leaving $\mathcal{E}_g^{\mathrm{frust}} = O(\beta^6)$). Press **Play** below to watch the three heads overshoot and repel toward the variational fixed point (★):
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+frustrationAnimator = {
+  const H3 = animData.H3_K2;
+  const keepIdx = H3.t.reduce((acc, t, k) => (t <= 80.5 ? (acc.push(k), acc) : acc), []);
+  const times = keepIdx.map((k) => H3.t[k]);
+  const ovs = keepIdx.map((k) => H3.fixed_ov[k]);
+  const egs = keepIdx.map((k) => H3.fixed_Eg[k]);
+  const fp = H3.fp || { mu_par: 1.1124, mu_perp: -0.1124, mu_s: 0.5 };
+  const N = times.length;
+
+  const root = document.createElement("div");
+  root.innerHTML = `
+    <div class="anim-controls">
+      <div class="anim-row">
+        <button type="button" class="anim-btn anim-btn-primary" data-role="play">▶ Play</button>
+        <div class="anim-slider-wrap">
+          <span style="font-size:0.84rem; font-weight:500; color:#111827; white-space:nowrap;">Time <i>t</i></span>
+          <input type="range" min="0" max="${N - 1}" step="1" value="${N - 1}" data-role="slider" />
+          <span class="anim-badge" data-role="badge" style="--badge-width: 28ch;">t = 0.0 · E_g = 0.0000</span>
+        </div>
+      </div>
+    </div>
+    <div class="ojs-plot-grid">
+      <div class="ojs-plot-card">
+        <div class="ojs-plot-title" style="white-space: nowrap;">Frustrated trajectories (a<sub>h</sub> = 2/3)</div>
+        <svg data-role="svg-plane" viewBox="0 0 420 315" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="ojs-plot-card">
+        <div class="ojs-plot-title" style="white-space: nowrap;">Frustration error floor E<sub>g</sub>(t)</div>
+        <svg data-role="svg-eg" viewBox="0 0 420 315" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </div>
+  `;
+
+  const playBtn = root.querySelector('[data-role="play"]');
+  const slider = root.querySelector('[data-role="slider"]');
+  const badge = root.querySelector('[data-role="badge"]');
+  const svgPlane = root.querySelector('[data-role="svg-plane"]');
+  const svgEg = root.querySelector('[data-role="svg-eg"]');
+
+  let idx = N - 1;
+  let playing = false;
+  let rafId = null;
+  let lastTs = null;
+
+  const headCols = ["#0E6391", "#D97706", "#C83E37"];
+  const MUTED = "#57606a", GRID = "#e2e8f0", AXIS = "#94a3b8";
+
+  function render() {
+    const i = Math.min(N - 1, Math.max(0, Math.round(idx)));
+    slider.value = String(i);
+    badge.textContent = `t = ${times[i].toFixed(1)} · E_g = ${egs[i].toFixed(4)}`;
+
+    const W = 420, H = 315, pL = 52, pR = 22, pT = 22, pB = 44;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const minV = -0.22, maxV = 1.28;
+    const sx = (x) => pL + ((x - minV) / (maxV - minV)) * pw;
+    const sy = (y) => pT + ph - ((y - minV) / (maxV - minV)) * ph;
+
+    let grid = "";
+    for (const tk of [0, 0.5, 1.0]) {
+      grid += `<line x1="${sx(tk)}" y1="${sy(minV)}" x2="${sx(tk)}" y2="${sy(maxV)}" stroke="${GRID}" stroke-width="1"/>`;
+      grid += `<line x1="${sx(minV)}" y1="${sy(tk)}" x2="${sx(maxV)}" y2="${sy(tk)}" stroke="${GRID}" stroke-width="1"/>`;
+      grid += `<text x="${sx(tk)}" y="${sy(minV) + 16}" text-anchor="middle" font-size="11" fill="${MUTED}">${tk.toFixed(1)}</text>`;
+      grid += `<text x="${sx(minV) - 8}" y="${sy(tk) + 4}" text-anchor="end" font-size="11" fill="${MUTED}">${tk.toFixed(1)}</text>`;
+    }
+
+    let trails = "";
+    for (let h = 0; h < 3; h++) {
+      const pts = [];
+      for (let k = 0; k <= i; k++) {
+        pts.push(`${sx(ovs[k][h][0]).toFixed(1)},${sy(ovs[k][h][1]).toFixed(1)}`);
+      }
+      const cx = sx(ovs[i][h][0]), cy = sy(ovs[i][h][1]);
+      trails += `<polyline points="${pts.join(" ")}" fill="none" stroke="${headCols[h]}" stroke-width="2.2" stroke-opacity="0.75"/>`;
+      trails += `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${headCols[h]}" stroke="#fff" stroke-width="1.5"/>`;
+    }
+
+    const stars = [[fp.mu_par, fp.mu_perp], [fp.mu_perp, fp.mu_par], [fp.mu_s, fp.mu_s]]
+      .map(([x, y]) => `<text x="${sx(x)}" y="${sy(y) + 5}" text-anchor="middle" font-size="16" fill="#111827">★</text>`)
+      .join("");
+
+    svgPlane.innerHTML = `
+      <g font-family="Inter, sans-serif">
+        ${grid}
+        <line x1="${sx(minV)}" y1="${sy(0)}" x2="${sx(maxV)}" y2="${sy(0)}" stroke="${AXIS}" stroke-width="1.2"/>
+        <line x1="${sx(0)}" y1="${sy(minV)}" x2="${sx(0)}" y2="${sy(maxV)}" stroke="${AXIS}" stroke-width="1.2"/>
+        <line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(1.2)}" y2="${sy(1.2)}" stroke="#cbd5e1" stroke-width="1.3" stroke-dasharray="5,4"/>
+        <circle cx="${sx(1)}" cy="${sy(0)}" r="6" fill="#fff" stroke="#0E6391" stroke-width="2.2"/>
+        <text x="${sx(1)}" y="${sy(0) - 10}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0E6391">w₁⋆</text>
+        <circle cx="${sx(0)}" cy="${sy(1)}" r="6" fill="#fff" stroke="#D97706" stroke-width="2.2"/>
+        <text x="${sx(0) + 14}" y="${sy(1) + 4}" font-size="11.5" font-weight="600" fill="#D97706">w₂⋆</text>
+        ${trails}
+        ${stars}
+        <rect x="${W - 156}" y="${pT + 2}" width="134" height="44" rx="6" fill="#f7f9fb" stroke="#e2e8f0"/>
+        <text x="${W - 146}" y="${pT + 19}" font-size="11" fill="#111827">○ Teachers w₁⋆, w₂⋆</text>
+        <text x="${W - 146}" y="${pT + 36}" font-size="11" fill="#111827">★ Frustrated fixed pt.</text>
+        <text x="${pL + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${MUTED}">Overlap with w₁⋆ →</text>
+        <text x="15" y="${pT + ph / 2}" text-anchor="middle" font-size="12" fill="${MUTED}" transform="rotate(-90 15 ${pT + ph / 2})">Overlap with w₂⋆ →</text>
+      </g>
+    `;
+
+    const eL = 54, eR = 20, eT = 22, eB = 44;
+    const ew = W - eL - eR, eh = H - eT - eB;
+    const tMax = times[N - 1];
+    const logMin = -2.6, logMax = -0.2;
+    const ex = (t) => eL + (t / tMax) * ew;
+    const ey = (eg) => {
+      const lv = Math.max(logMin, Math.min(logMax, Math.log10(Math.max(eg, 1e-4))));
+      return eT + eh - ((lv - logMin) / (logMax - logMin)) * eh;
+    };
+
+    let eGrid = "";
+    for (const p of [-2, -1]) {
+      const y = ey(Math.pow(10, p));
+      eGrid += `<line x1="${eL}" y1="${y}" x2="${W - eR}" y2="${y}" stroke="${GRID}" stroke-width="1"/>`;
+      eGrid += `<text x="${eL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${MUTED}">10^${p}</text>`;
+    }
+    const allPts = times.map((t, k) => `${ex(t).toFixed(1)},${ey(egs[k]).toFixed(1)}`).join(" ");
+    const curPts = times.slice(0, i + 1).map((t, k) => `${ex(t).toFixed(1)},${ey(egs[k]).toFixed(1)}`).join(" ");
+
+    svgEg.innerHTML = `
+      <g font-family="Inter, sans-serif">
+        ${eGrid}
+        <line x1="${eL}" y1="${eT + eh}" x2="${W - eR}" y2="${eT + eh}" stroke="${AXIS}" stroke-width="1.2"/>
+        <line x1="${eL}" y1="${eT}" x2="${eL}" y2="${eT + eh}" stroke="${AXIS}" stroke-width="1.2"/>
+        <polyline points="${allPts}" fill="none" stroke="#cbd5e1" stroke-width="1.6"/>
+        <polyline points="${curPts}" fill="none" stroke="#0E6391" stroke-width="2.5"/>
+        <circle cx="${ex(times[i])}" cy="${ey(egs[i])}" r="5" fill="#C83E37" stroke="#fff" stroke-width="1.5"/>
+        <text x="${eL + ew / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${MUTED}">Time t →</text>
+        <text x="15" y="${eT + eh / 2}" text-anchor="middle" font-size="12" fill="${MUTED}" transform="rotate(-90 15 ${eT + eh / 2})">Generalization error E_g (log)</text>
+      </g>
+    `;
+  }
+
+  function step(ts) {
+    if (!playing) return;
+    if (lastTs !== null) {
+      idx += ((ts - lastTs) / 1000) * (N / 5.5);
+      if (idx >= N - 1) {
+        idx = N - 1;
+        playing = false;
+        playBtn.textContent = "↻ Replay";
+      }
+      render();
+    }
+    lastTs = ts;
+    if (playing) rafId = requestAnimationFrame(step);
+  }
+
+  playBtn.addEventListener("click", () => {
+    if (playing) {
+      playing = false;
+      playBtn.textContent = "▶ Play";
+      if (rafId) cancelAnimationFrame(rafId);
+    } else {
+      if (idx >= N - 1.5) idx = 0;
+      playing = true;
+      lastTs = null;
+      playBtn.textContent = "⏸ Pause";
+      rafId = requestAnimationFrame(step);
+    }
+  });
+
+  slider.addEventListener("input", () => {
+    playing = false;
+    playBtn.textContent = "▶ Play";
+    if (rafId) cancelAnimationFrame(rafId);
+    idx = Number(slider.value);
+    render();
+  });
+
+  invalidation.then(() => {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+  });
+
+  render();
+  return root;
+}
+```
+
+### Hierarchical Saddle-to-Saddle Cascades ($K = 4$)
+
+What if the teachers have **unequal strengths**, $w_k^\star = \nu_k u_k^\star$ with $\nu = (1.0, 0.70, 0.45, 0.25)$? Breaking $S_4$ explicitly lifts the degeneracy of the symmetric plateau. Instead of all four heads specializing simultaneously, learning unfolds as a **sequential saddle-to-saddle cascade**:
+
+1. All four heads first align along the dominant direction $\nu_1 u_1^\star$, then one head breaks away to lock onto $w_1^\star$.
+2. The remaining three heads settle on a reduced symmetric plateau for $(\nu_2, \nu_3, \nu_4)$ until the next unstable mode ($\gamma_s \propto \beta^4 \nu_{s+1}^2$) triggers the second specialization—and so on down to $\nu_4$.
+3. The generalization error $\mathcal{E}_g(\tau)$ descends a clean **staircase**, pausing on each analytical plateau floor $\mathcal{E}_g^{\mathrm{sym}}(\nu_s, \dots, \nu_K) = (0.0643,\, 0.0254,\, 0.0055)$.
+
+Press **Play** below to follow the four heads unlocking sequentially and descending the theoretical plateau staircase:
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+cascadeAnimator = {
+  const C = animData.cascade_K4;
+  const tau = C.tau;
+  const N = tau.length;
+  const cols = ["#0E6391", "#1F8A70", "#D97706", "#C83E37"];
+  const MUTED = "#57606a", GRID = "#e2e8f0", AXIS = "#94a3b8";
+
+  const root = document.createElement("div");
+  root.innerHTML = `
+    <div class="anim-controls">
+      <div class="anim-row">
+        <button type="button" class="anim-btn anim-btn-primary" data-role="play">▶ Play</button>
+        <div class="anim-slider-wrap">
+          <span style="font-size:0.84rem; font-weight:500; color:#111827; white-space:nowrap;">Online time τ</span>
+          <input type="range" min="0" max="${N - 1}" step="1" value="${N - 1}" data-role="slider" />
+          <span class="anim-badge" data-role="badge" style="--badge-width: 28ch;">τ = 0.0 · E_g = 0.0000</span>
+        </div>
+      </div>
+    </div>
+    <div class="ojs-plot-grid">
+      <div class="ojs-plot-card">
+        <div class="ojs-plot-title" style="white-space: nowrap;">Sequential head locking</div>
+        <svg data-role="svg-cos" viewBox="0 0 420 315" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="ojs-plot-card">
+        <div class="ojs-plot-title" style="white-space: nowrap;">Saddle-to-saddle staircase E<sub>g</sub>(τ)</div>
+        <svg data-role="svg-eg" viewBox="0 0 420 315" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </div>
+  `;
+
+  const playBtn = root.querySelector('[data-role="play"]');
+  const slider = root.querySelector('[data-role="slider"]');
+  const badge = root.querySelector('[data-role="badge"]');
+  const svgCos = root.querySelector('[data-role="svg-cos"]');
+  const svgEg = root.querySelector('[data-role="svg-eg"]');
+
+  let idx = N - 1;
+  let playing = false;
+  let rafId = null;
+  let lastTs = null;
+
+  function render() {
+    const i = Math.min(N - 1, Math.max(0, Math.round(idx)));
+    const tCur = tau[i];
+    slider.value = String(i);
+    badge.textContent = `τ = ${tCur.toFixed(1)} · E_g = ${C.E_gen_med[i].toFixed(4)}`;
+
+    const W = 420, H = 315, pL = 50, pR = 20, pT = 24, pB = 44;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const tMax = tau[N - 1];
+    const sx = (t) => pL + (t / tMax) * pw;
+    const sy = (v) => pT + ph - (v / 1.05) * ph;
+
+    let grid = "";
+    for (const v of [0, 0.25, 0.5, 0.75, 1.0]) {
+      grid += `<line x1="${pL}" y1="${sy(v)}" x2="${W - pR}" y2="${sy(v)}" stroke="${GRID}" stroke-width="1"/>`;
+      grid += `<text x="${pL - 8}" y="${sy(v) + 4}" text-anchor="end" font-size="11" fill="${MUTED}">${v.toFixed(2)}</text>`;
+    }
+
+    let curves = "";
+    for (let k = 0; k < 4; k++) {
+      const odePts = C.ode_tau.map((t, j) => `${sx(t).toFixed(1)},${sy(C.ode_cos[j][k]).toFixed(1)}`).join(" ");
+      const sgdPts = tau.slice(0, i + 1).map((t, j) => `${sx(t).toFixed(1)},${sy(C.cos_med[j][k]).toFixed(1)}`).join(" ");
+      curves += `<polyline points="${odePts}" fill="none" stroke="${cols[k]}" stroke-width="1.3" stroke-dasharray="4,3" stroke-opacity="0.5"/>`;
+      curves += `<polyline points="${sgdPts}" fill="none" stroke="${cols[k]}" stroke-width="2.4"/>`;
+      curves += `<circle cx="${sx(tCur)}" cy="${sy(C.cos_med[i][k])}" r="4.2" fill="${cols[k]}" stroke="#fff" stroke-width="1.2"/>`;
+    }
+
+    const legendItems = C.norms.map((nu, k) => `
+      <rect x="${W - 102}" y="${H - 118 + k * 17}" width="10" height="3" fill="${cols[k]}"/>
+      <text x="${W - 87}" y="${H - 113 + k * 17}" font-size="10.5" fill="#111827">ν${k + 1} = ${nu}</text>
+    `).join("");
+
+    svgCos.innerHTML = `
+      <g font-family="Inter, sans-serif">
+        ${grid}
+        <line x1="${pL}" y1="${pT + ph}" x2="${W - pR}" y2="${pT + ph}" stroke="${AXIS}" stroke-width="1.2"/>
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${pT + ph}" stroke="${AXIS}" stroke-width="1.2"/>
+        ${curves}
+        <rect x="${W - 110}" y="${H - 128}" width="84" height="76" rx="5" fill="#ffffff" fill-opacity="0.92" stroke="#e2e8f0"/>
+        ${legendItems}
+        <text x="${pL + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${MUTED}">Online time τ →</text>
+        <text x="14" y="${pT + ph / 2}" text-anchor="middle" font-size="12" fill="${MUTED}" transform="rotate(-90 14 ${pT + ph / 2})">max_h cos(w_h, u_k⋆)</text>
+      </g>
+    `;
+
+    const tMaxEg = Math.min(55, tMax);
+    const ex = (t) => pL + (Math.min(t, tMaxEg) / tMaxEg) * pw;
+    const logMin = -3.4, logMax = -0.3;
+    const ey = (eg) => {
+      const lv = Math.log10(Math.max(eg, 1e-12));
+      return pT + ph - ((lv - logMin) / (logMax - logMin)) * ph;
+    };
+
+    let eGrid = "";
+    for (const p of [-3, -2, -1]) {
+      const y = ey(Math.pow(10, p));
+      eGrid += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="${GRID}" stroke-width="1"/>`;
+      eGrid += `<text x="${pL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${MUTED}">10^${p}</text>`;
+    }
+    const plateaus = (C.plateau_eg || []).map((egp) =>
+      `<line x1="${pL}" y1="${ey(egp)}" x2="${W - pR}" y2="${ey(egp)}" stroke="#64748b" stroke-width="1.1" stroke-dasharray="2,3"/>`
+    ).join("");
+
+    const odeEgPts = C.ode_tau.filter(t => t <= tMaxEg).map((t, j) => `${ex(t).toFixed(1)},${ey(C.ode_Eg[j]).toFixed(1)}`).join(" ");
+    const curEgPts = tau.slice(0, i + 1).filter(t => t <= tMaxEg).map((t, j) => `${ex(t).toFixed(1)},${ey(C.E_gen_med[j]).toFixed(1)}`).join(" ");
+    const curY = ey(C.E_gen_med[i]);
+    const showDot = tCur <= tMaxEg && curY <= pT + ph;
+
+    svgEg.innerHTML = `
+      <defs>
+        <clipPath id="cascade-eg-clip">
+          <rect x="${pL}" y="${pT}" width="${pw}" height="${ph}"/>
+        </clipPath>
+      </defs>
+      <g font-family="Inter, sans-serif">
+        ${eGrid}
+        ${plateaus}
+        <line x1="${pL}" y1="${pT + ph}" x2="${W - pR}" y2="${pT + ph}" stroke="${AXIS}" stroke-width="1.2"/>
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${pT + ph}" stroke="${AXIS}" stroke-width="1.2"/>
+        <g clip-path="url(#cascade-eg-clip)">
+          <polyline points="${odeEgPts}" fill="none" stroke="#C83E37" stroke-width="1.8" stroke-dasharray="5,3"/>
+          <polyline points="${curEgPts}" fill="none" stroke="#0E6391" stroke-width="2.5"/>
+          ${showDot ? `<circle cx="${ex(tCur)}" cy="${curY}" r="4.5" fill="#0E6391" stroke="#fff" stroke-width="1.4"/>` : ""}
+        </g>
+        <text x="${pL + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${MUTED}">Online time τ →</text>
+        <text x="14" y="${pT + ph / 2}" text-anchor="middle" font-size="12" fill="${MUTED}" transform="rotate(-90 14 ${pT + ph / 2})">Generalization error E_g (log)</text>
+      </g>
+    `;
+  }
+
+  function step(ts) {
+    if (!playing) return;
+    if (lastTs !== null) {
+      idx += ((ts - lastTs) / 1000) * (N / 6.0);
+      if (idx >= N - 1) {
+        idx = N - 1;
+        playing = false;
+        playBtn.textContent = "↻ Replay";
+      }
+      render();
+    }
+    lastTs = ts;
+    if (playing) rafId = requestAnimationFrame(step);
+  }
+
+  playBtn.addEventListener("click", () => {
+    if (playing) {
+      playing = false;
+      playBtn.textContent = "▶ Play";
+      if (rafId) cancelAnimationFrame(rafId);
+    } else {
+      if (idx >= N - 1.5) idx = 0;
+      playing = true;
+      lastTs = null;
+      playBtn.textContent = "⏸ Pause";
+      rafId = requestAnimationFrame(step);
+    }
+  });
+
+  slider.addEventListener("input", () => {
+    playing = false;
+    playBtn.textContent = "▶ Play";
+    if (rafId) cancelAnimationFrame(rafId);
+    idx = Number(slider.value);
+    render();
+  });
+
+  invalidation.then(() => {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+  });
+
+  render();
+  return root;
+}
+```
+
+::: {.callout-note}
+## Proof Sketch — Commensurability Theorem & Sequential Stability Operator $\Gamma^{(s)}$ (PDF Section 6.3 & Appendix I.3–I.4)
+Sending a single token key to infinity ($x_1 = R u$, $R \to \infty$) saturates every softmax to $\{0, 1\}$, forcing $1 \in \{0, K/H, 2K/H, \dots, K\}$ and hence $H/K \in \mathbb{N}^\star$. For hierarchical teachers, linearizing the closed online ODEs after $s$ teachers are recovered yields a $K_s \times K_s$ stability matrix $\Gamma^{(s)}$ whose top eigenvalue scales as $\gamma_s \propto \beta^4 \nu_{s+1}^2$, separating escape times by orders of magnitude. See [Technical PDF, Section 6.3 & Appendix I.3–I.4](/assets/pdf/01-multi-head-attention-dmft.pdf).
+:::
+
+---
+
+With uniform fixed output weights $a_h = K/H$, overparameterization smooths the non-convex landscape without diverging, but redundant heads can never switch off—and an incommensurable third head ($H = 3, K = 2$) remains permanently frustrated. **What happens if we let the network learn its output weights $a_h \in \mathbb{R}$ jointly with the queries?** As we show in [**Part V: Trainable Output Weights — Homogeneity Breaking, Pruning–Splitting Transitions, and Winner-Take-All Dynamics**](/posts/05-trainable-weights-pruning/), the scale non-homogeneity of softmax triggers sharp first-order pruning staircases and a surprising data-induced pruning transition at finite $\alpha$.

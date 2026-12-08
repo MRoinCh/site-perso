@@ -3,7 +3,7 @@ title: "Research Notes"
 subtitle: "Self-contained notes and interactive explorations on topics I find interesting—mostly at the intersection of statistical physics and machine learning."
 listing:
   contents: posts
-  sort: "date desc"
+  sort: "date asc"
   type: default
   categories: false
   fields: [image, date, title, subtitle, reading-time]

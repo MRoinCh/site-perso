@@ -1,17 +1,27 @@
 ---
-title: "Spontaneous Symmetry Breaking in Multi-Head Attention (Part II)"
+title: "Spontaneous Symmetry Breaking in Multi-Head Cross-Attention (Part II)"
 subtitle: "Dynamical Mean-Field Theory, critical slowing down, and the role of noise"
 author: "Matéo Roinard-Chauvet"
 date: "2026-11-30"
 draft: false
 bibliography: references.bib
-image: img/fig11_two_time_kernels_alpha_4.0.svg
+image: img/thumb_02_dmft.svg
 ---
 
-::: {.btn-links}
+::: {.article-nav}
+::: {.resource-links}
 [Code on GitHub](https://github.com/MRoinCh/cross-attention-specialization){.btn .btn-outline-primary .btn-sm}
 [Technical PDF](/assets/pdf/01-multi-head-attention-dmft.pdf){.btn .btn-outline-secondary .btn-sm}
-[Read Part I](/posts/01-attention-specialization-statics/){.btn .btn-outline-secondary .btn-sm}
+:::
+::: {.series-nav}
+[In this series]{.series-nav-title}
+
+* [Part I — Online saddles, replica statics & the statistical–computational gap](/posts/01-attention-specialization-statics/)
+* [Part II — Dynamical Mean-Field Theory, critical slowing down & noise]{.series-current}
+* [Part III — From $\mathbb{Z}_2$ to $S_K$ symmetry, partial traps & $\alpha/K$ collapse](/posts/03-multihead-sk-complexity/)
+* [Part IV — Overparameterization, geometric frustration & cascades](/posts/04-overparameterization-frustration-cascades/)
+* [Part V — Trainable output weights & pruning–splitting transitions](/posts/05-trainable-weights-pruning/)
+:::
 :::
 
 In [Part I](/posts/01-attention-specialization-statics/), we used equilibrium statistical mechanics to map out the static phase diagram of our minimal two-head cross-attention model. The replica-symmetric (RS) calculation predicted a continuous specialization transition lifting off at very low sample complexity ($\alpha_{\mathrm{stat}} \approx 0.85$ for $L = 3$, $\beta = 2.5$, $\rho = 0.05$). Yet when we ran L-BFGS from an isotropic random initialization at $d = 500$, runs split bimodally across $\alpha \in [2, 7]$, with many trajectories trapped in spurious local minima far above the global minimum.
@@ -35,7 +45,7 @@ In the $d \to \infty$ limit, the coupled system of $d$ weight coordinates and $N
 
 $$\lambda_{a,\ell}(t) = \omega_{a,\ell}(t) - \int_0^t \mathrm{d}s\, R_a(t, s)\, g_{a,\ell}\big(\lambda_+(s), \lambda_-(s), \lambda^\star, v\big).$$
 
-Compare this to the static Moreau envelope of Part I ($\tilde{\lambda}_{\mathrm{prox}} = \omega - V g$): the static susceptibility $V$ is promoted to a causal two-time response function $R_a(t, s)$. Crucially, because $R_a(t, s) = 0$ for $s \ge t$, the Volterra equation marches forward in time with no inner non-convex optimization [@gerbelot2024rigorous]^[This causality also makes the numerical solver exact in discrete time: discretizing gradient flow with explicit Euler step $\Delta t$ yields algebraically exact discrete DMFT equations where the memory kernel $M_{n,m}^{(a)}$ is computed by exact tangent propagation of the $6 \times 6$ softmax Jacobian on GPU—avoiding any ill-conditioned matrix inversion.]: discretizing gradient flow with explicit Euler step $\Delta t$ yields algebraically exact discrete DMFT equations where the memory kernel $M_{n,m}^{(a)}$ is computed by exact tangent propagation of the $6 \times 6$ softmax Jacobian on GPU—avoiding any ill-conditioned matrix inversion.].
+Compare this to the static Moreau envelope of Part I ($\tilde{\lambda}_{\mathrm{prox}} = \omega - V g$): the static susceptibility $V$ is promoted to a causal two-time response function $R_a(t, s)$. Crucially, because $R_a(t, s) = 0$ for $s \ge t$, the Volterra equation marches forward in time with no inner non-convex optimization [@gerbelot2024rigorous]^[This causality also makes the numerical solver exact in discrete time: discretizing gradient flow with explicit Euler step $\Delta t$ yields algebraically exact discrete DMFT equations where the memory kernel $M_{n,k}^{(a)}$ is computed by exact tangent propagation of the $6 \times 6$ softmax Jacobian on GPU—avoiding any ill-conditioned matrix inversion.].
 
 ::: {.callout-note}
 ## Proof Sketch — MSRJD Derivation & Exact Limits (PDF Sections 3.1–3.4 & Appendices E–G)
@@ -49,21 +59,21 @@ Full derivations and the exact discrete-time tangent-propagation algorithm are i
 
 ## 2. Exact Trajectories and Non-Equilibrium Memory Kernels
 
-To validate our discrete-time DMFT solver ($M_{\mathrm{MC}} = 8000$ with $\mathbb{Z}_2$-antithetic sampling), we compare its predictions directly against full-batch explicit-Euler gradient descent at $d = 1000$ (10 seeds, $\epsilon_0 = 0.05$, $\sigma_0 = 0.5$) across the three regimes uncovered in Part I. Switch between the tabs below:
+To validate our discrete-time DMFT solver ($M_{\mathrm{MC}} = 8000$ with $\mathbb{Z}_2$-antithetic sampling), we compare its predictions directly against full-batch explicit-Euler gradient descent at $d = 2000$ ($16$ seeds, $\epsilon_0 = 0.05$, $\sigma_0 = 0.5$) across the three regimes uncovered in Part I. Switch between the tabs below:
 
 ::: {.panel-tabset .column-page-inset}
 
 ### Specialized ($\alpha = 10$)
 
-![Cross-validation of DMFT (solid) vs. finite-$d$ gradient descent at $d = 1000$ (dashed, mean $\pm$ std over 10 seeds) in the easy specialized regime ($\alpha = 10.0$, $\Delta t = 0.025$). Both $\mathcal{E}_{\mathrm{train}}$ and $\mathcal{E}_g$ drop to $0.004$.](img/fig08_dmft_vs_gd_alpha_10.0.svg)
+![Cross-validation of DMFT (solid) vs. finite-$d$ gradient descent at $d = 2000$ (dashed, mean $\pm$ std over 16 seeds) in the easy specialized regime ($\alpha = 10.0$, $\Delta t = 0.025$). Both $\mathcal{E}_{\mathrm{train}}$ and $\mathcal{E}_g$ drop to $0.004$.](img/fig08_dmft_vs_gd_alpha_10.0.svg)
 
 ### Slowing Down ($\alpha = 4$)
 
-![Cross-validation of DMFT vs. finite-$d$ gradient descent ($d = 1000$, 10 seeds) inside the critical slowing-down regime ($\alpha = 4.0$, $\Delta t = 0.04$). Rapid interpolation of $\mathcal{E}_{\mathrm{train}} \to 0.01$ starves the gradient signal, stalling $\epsilon(t)$ and leaving $\mathcal{E}_g$ on a plateau near $0.08$.](img/fig09_dmft_vs_gd_alpha_4.0.svg)
+![Cross-validation of DMFT vs. finite-$d$ gradient descent ($d = 2000$, 16 seeds) inside the critical slowing-down regime ($\alpha = 4.0$, $\Delta t = 0.04$). Rapid interpolation of $\mathcal{E}_{\mathrm{train}} \to 0.01$ starves the gradient signal, stalling $\epsilon(t)$ and leaving $\mathcal{E}_g$ on a plateau near $0.08$.](img/fig09_dmft_vs_gd_alpha_4.0.svg)
 
 ### Interpolation ($\alpha = 1$)
 
-![Cross-validation of DMFT vs. finite-$d$ gradient descent ($d = 1000$, 10 seeds) below the specialization threshold ($\alpha = 1.0$, $\Delta t = 0.05$). Training loss collapses to $0.007$ while generalization remains high ($\mathcal{E}_g \approx 0.24$) and $\epsilon(t)$ decays slowly.](img/fig10_dmft_vs_gd_alpha_1.0.svg)
+![Cross-validation of DMFT vs. finite-$d$ gradient descent ($d = 2000$, 16 seeds) below the specialization threshold ($\alpha = 1.0$, $\Delta t = 0.05$). Training loss collapses to $0.007$ while generalization remains high ($\mathcal{E}_g \approx 0.24$) and $\epsilon(t)$ decays slowly.](img/fig10_dmft_vs_gd_alpha_1.0.svg)
 
 :::
 
@@ -241,7 +251,7 @@ html`<div class="ojs-plot-grid">
 
 Inside the critical zone ($\alpha = 4.0$, $\epsilon_0 = 0.05$), the two key hyperparameters act in qualitatively opposite ways:
 
-* **Weight decay $\rho$ mediates a clean trade-off:** increasing $\rho \in [0.005, 0.25]$ monotonically slows specialization ($\epsilon(T)$ drops from $0.202$ to $0.158$) through the restoring force $-\rho m_-$, yet simultaneously *improves* generalization ($\mathcal{E}_g(T)$ falls from $0.082$ to $0.069$) by suppressing orthogonal overfitting ($S_\pm$).
+* **Weight decay $\rho$ mediates a non-monotonic specialization–generalization trade-off:** increasing $\rho \in [0.005, 1.5]$ monotonically dampens specialization ($\epsilon(T)$ decreases from $0.202$ to $0.047$) through the restoring force $-\rho m_-$. Generalization error $\mathcal{E}_g(T)$, however, follows a **U-shaped curve**: moderate weight decay improves generalization down to a minimum $\mathcal{E}_g \approx 0.069$ around $\rho \approx 0.25$ by suppressing orthogonal overfitting ($S_\pm$), whereas excessive regularization ($\rho \gtrsim 0.4$) degrades generalization sharply (up to $\approx 0.10$ at $\rho = 1.5$) by choking off head specialization.
 * **Softmax inverse temperature $\beta$ exhibits a sharp bell-shaped optimum** around $\beta \in [2.5, 3.0]$ ($\epsilon(T) \approx 0.192$). Overly soft attention ($\beta = 1.0$) weakens the nonlinear instability coupling ($\propto \beta^2$) so specialization stalls, while overly sharp attention ($\beta = 4.5$) triggers rapid early movement followed by premature saturation as softmax derivatives vanish ($A_{h,\ell} \to \{0, 1\}$).
 
 Use the tabs below to inspect both sweeps against the reference trajectory ($\rho = 0.05$, $\beta = 2.5$, dashed):
@@ -286,7 +296,7 @@ html`<div class="ojs-plot-grid">
     ${Plot.plot({
       ...plotTheme.base,
       x: { label: "Time t →", domain: [0, 4.8] },
-      y: { label: "↑ Specialization ε(t)", domain: [0.04, 0.22] },
+      y: { label: "↑ Specialization ε(t)", domain: [0.02, 0.22] },
       color: {
         domain: [`ρ = ${rhoSelected}`, "Baseline (ρ = 0.05)"], range: [plotTheme.navy, "#94a3b8"], legend: true }, marks: [ Plot.line(rhoSeries.epsData.filter(d => d.series.startsWith("Baseline")), { x: "t", y: "value", stroke: "#94a3b8", strokeWidth: 1.8, strokeDasharray: "5,4" }), Plot.line(rhoSeries.epsData.filter(d => !d.series.startsWith("Baseline")), { x: "t", y: "value", stroke: plotTheme.navy, strokeWidth: 2.5 }), Plot.tip(rhoSeries.epsData, Plot.pointerX({ x: "t", y: "value", stroke: "series", fill: "#ffffff", strokeWidth: 1.5, fontSize: 12 })) ] })} </div> <div class="ojs-plot-card"> <div class="ojs-plot-title">Generalization error E<sub>g</sub>(t) at ρ = ${rhoSelected}</div> ${Plot.plot({ ...plotTheme.base, x: { label: "Time t →", domain: [0, 4.8] }, y: { label: "↑ Generalization error", domain: [0.05, 0.58] }, color: { domain: [`ρ = ${rhoSelected}`, "Baseline (ρ = 0.05)"],
         range: [plotTheme.crimson, "#94a3b8"],
@@ -502,14 +512,8 @@ html`<div class="ojs-plot-grid">
 
 ```
 
-## 5. Global Synthesis and What Comes Next
+## 5. What Comes Next
 
-Combining Parts I and II gives a complete analytical and numerical picture of head specialization in our minimal cross-attention model ($L = 3$, $\beta = 2.5$, $\rho = 0.05$):
+This closes our study of the minimal two-head "hydrogen atom" ($H = K = 2$): online saddle escape ($N_{\mathrm{esc}} \sim d\ln d$), continuous equilibrium specialization ($\alpha_{\mathrm{stat}} \approx 0.85$) preceded by orthogonal decorrelation ($S_- > 0$), and non-equilibrium critical slowing down across $\alpha \in [1.5, 5.5]$.
 
-| Regime / Theory | Core Tool | Threshold / Scale | Key Phenomenology |
-| :--- | :--- | :--- | :--- |
-| **Online**<br>$\alpha \to \infty$ | Closed ODEs, linear stability | $N_{\mathrm{esc}} \sim \dfrac{d\ln d}{2\eta\gamma}$ | Unstable symmetric plateau $(\gamma > 0)$, logarithmic escape time |
-| **Static**<br>finite $\alpha$ | RS replicas, Moreau envelope | $\alpha_{\mathrm{stat}} \approx 0.85$<br>$(\epsilon \ge 0.02)$ | Continuous 2nd-order transition, early orthogonal decorrelation $(S_- > 0)$ |
-| **DMFT**<br>finite $\alpha$ | MSRJD, Volterra, tangent Picard | $\gamma_{\mathrm{dyn}} = 0$ at $\alpha \approx 1.3\text{--}1.4$;<br>slow $\alpha \in [1.5, 5.5]$;<br>takeoff $\alpha \gtrsim 6$ | Critical slowing down, aging memory kernels, bimodal ERM trapping |
-
-Finally, the contrast uncovered in Section 4 opens a concrete question for future work: at constant learning rate, anisotropic mini-batch noise gives a real early boost to symmetry breaking but pays a late-time generalization penalty. **Can an optimal learning-rate (or batch-size) schedule $\eta(t)$ exploit anisotropic noise early to trigger specialization, then anneal it away to settle cleanly into the specialized basin?** Beyond schedules, generalizing this DMFT framework to $H > 2$ heads and bilinear matrix queries $Q_h \in \mathbb{R}^{d \times d}$ ($\alpha = N / d^2$) offers a direct path toward sequential specialization cascades in deeper attention layers.
+The next natural step is to scale the target complexity beyond two heads: what changes qualitatively when a model must specialize across **$K \ge 3$ target features**? Why does breaking $S_K$ symmetry resemble a Potts model rather than an Ising model, and how does training-set interpolation scale with $K$? These questions are the subject of [**Part III: From $\mathbb{Z}_2$ to $S_K$ Symmetry — Potts–Landau Barriers, Partial Traps, and $\alpha/K$ Collapse**](/posts/03-multihead-sk-complexity/).

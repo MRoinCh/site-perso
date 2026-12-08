@@ -1,22 +1,33 @@
 ---
-title: "Spontaneous Symmetry Breaking in Multi-Head Attention (Part I)"
+title: "Spontaneous Symmetry Breaking in Multi-Head Cross-Attention (Part I)"
 subtitle: "Online saddles, replica phase diagrams, and the statistical–computational gap"
 author: "Matéo Roinard-Chauvet"
 date: "2026-11-29"
 draft: false
 bibliography: references.bib
-image: img/fig06_rs_phase_diagram_2d.svg
+image: img/thumb_01_statics.svg
 ---
 
-::: {.btn-links}
+::: {.article-nav}
+::: {.resource-links}
 [Code on GitHub](https://github.com/MRoinCh/cross-attention-specialization){.btn .btn-outline-primary .btn-sm}
 [Technical PDF](/assets/pdf/01-multi-head-attention-dmft.pdf){.btn .btn-outline-secondary .btn-sm}
-[Read Part II](/posts/02-attention-specialization-dmft/){.btn .btn-outline-secondary .btn-sm}
+:::
+::: {.series-nav}
+[In this series]{.series-nav-title}
+
+* [Part I — Online saddles, replica statics & the statistical–computational gap]{.series-current}
+* [Part II — Dynamical Mean-Field Theory, critical slowing down & noise](/posts/02-attention-specialization-dmft/)
+* [Part III — From $\mathbb{Z}_2$ to $S_K$ symmetry, partial traps & $\alpha/K$ collapse](/posts/03-multihead-sk-complexity/)
+* [Part IV — Overparameterization, geometric frustration & cascades](/posts/04-overparameterization-frustration-cascades/)
+* [Part V — Trainable output weights & pruning–splitting transitions](/posts/05-trainable-weights-pruning/)
+:::
 :::
 
 Multi-head attention is built on a striking symmetry: at initialization, all heads share the same architecture and play interchangeable roles. Yet during training, they spontaneously differentiate—some track syntactic dependencies, others copy tokens, others aggregate semantic context. From a physics perspective, **head specialization is a spontaneous symmetry breaking transition**.
 
-In this two-part research note, I study this phenomenon in a minimal high-dimensional teacher–student attention model where both equilibrium statistical mechanics and exact training dynamics can be worked out analytically. In **Part I**, we dissect the online limit ($\alpha \to \infty$), map out the static equilibrium phase diagram at finite sample complexity ($\alpha = N/d$), and uncover a sharp **statistical–computational gap** where standard optimizers get trapped in spurious local minima. **Part II** will resolve this trapping mechanism out of equilibrium using Dynamical Mean-Field Theory (DMFT).
+In this five-part research note, I study this phenomenon in a minimal high-dimensional teacher–student cross-attention model where both equilibrium statistical mechanics and exact training dynamics can be worked out analytically. In **Part I**, we dissect the minimal two-head model ($H = K = 2$) in the online limit ($\alpha \to \infty$), map out its static equilibrium phase diagram at finite sample complexity ($\alpha = N/d$), and uncover a sharp **statistical–computational gap** where standard optimizers get trapped in spurious local minima. **Part II** resolves this trapping mechanism out of equilibrium via Dynamical Mean-Field Theory (DMFT), **Part III** scales the theory to $H = K \ge 3$ heads ($S_K$ Potts–Landau barriers, partial-symmetry traps, and $\alpha/K$ collapse), **Part IV** explores overparameterization ($H = mK$), geometric frustration, and hierarchical cascades, and **Part V** introduces trainable output weights $a_h \in \mathbb{R}$ and pruning–splitting phase transitions.
+
 
 ## 1. The Phenomenon and a "Hydrogen Atom" Model
 
@@ -397,7 +408,7 @@ For $L = 2$ tokens, the softmax reduces to a sigmoid of $w_h^\top(x_1 - x_2)$, a
 
 Before introducing finite datasets, consider the **online regime** ($\alpha \to \infty$), where every SGD step draws a fresh sample $(X^\mu, v^\mu)$. Because each sample is independent of the current weights, there is no memory kernel: in the high-dimensional limit $d \to \infty$ (with continuous time $t = \mu / d$), the order parameters $(m, C)$ obey closed deterministic ordinary differential equations (ODEs) [@saad1995online], shown as the dashed curves in the figure below.
 
-![Online specialization trajectories ($L = 3$, $\beta = 2.5$, $d = 1000$, $\eta = 0.25$) from isotropic random initialization. Mean $\pm$ std over 20 PyTorch seeds (solid) compared against the closed high-dimensional ODEs (dashed).](img/fig01_online_trajectories.svg){.column-page-inset}
+![Online specialization trajectories ($L = 3$, $\beta = 2.5$, $d = 1000$, $\eta = 0.25$) from isotropic random initialization ($\sigma_0 = 0.2$). Median and interquartile range (IQR) over $80$ PyTorch seeds (solid) compared against the closed high-dimensional ODEs initialized at the median asymmetry $\epsilon_{\mathrm{med}} \approx 0.675\,\epsilon_{\mathrm{rms}}$ (dashed).](img/fig01_online_trajectories.svg){.column-page-inset}
 
 Linearizing the gradient-flow ODEs ($\tau = \eta t$) around the symmetric plateau $w_1 = w_2 = m_s(w_1^\star + w_2^\star)$ along the antisymmetric direction $w_1 - w_2 \propto \epsilon (w_1^\star - w_2^\star)$ gives $\frac{\mathrm{d}\epsilon}{\mathrm{d}\tau} = \gamma\,\epsilon + O(\epsilon^3)$, with Lyapunov exponent
 
@@ -409,11 +420,11 @@ From an isotropic random initialization, the initial asymmetry scales as $\epsil
 
 $$\tau_{\mathrm{esc}} \approx \frac{\ln d}{2\gamma} \quad \Longrightarrow \quad N_{\mathrm{esc}} = d \cdot \frac{\tau_{\mathrm{esc}}}{\eta} \sim d \ln d.$$
 
-![Logarithmic escape-time scaling across dimensions $d \in \{100, \dots, 3200\}$ ($100$ seeds per $d$, $\eta = 0.1$, $L = 3$, $\beta = 2.5$). The empirical WLS slope ($1.03 \pm 0.07$) slightly exceeds the idealized zero-noise gradient-flow value $1/(2\gamma) = 0.77$ due to orthogonal-norm renormalization along the plateau.](img/fig02_escape_scaling.svg){width=85%}
+![Logarithmic escape-time scaling across dimensions $d \in \{100, \dots, 3200\}$ ($100$ seeds per $d$, $\eta = 0.1$, $L = 3$, $\beta = 2.5$). The empirical WLS slope ($1.06 \pm 0.06$) exceeds the idealized zero-noise gradient-flow value $1/(2\gamma) = 0.77$ due to orthogonal-norm renormalization along the plateau (renormalized ODE slope: $1.10$).](img/fig02_escape_scaling.svg){width=85%}
 
 ::: {.callout-note}
 ## Proof Sketch — Online ODEs & Finite-$\eta$ Renormalization (PDF Sections 1.2–1.4 & Appendices A–B)
-Integrating out the Gaussian values $v_\ell$ via Wick's theorem yields closed equations for $\dot{m}$ and $\dot{C}$, including an $O(\eta^2)$ SGD diffusion term that survives as $d \to \infty$. On the plateau, residual orthogonal weight norm ($C_{11} - 2m_s^2 > 0$) softens the softmax instability and reduces the effective $\gamma(\eta)$, quantitatively accounting for the difference between the idealized slope $0.77$ and the empirical slope $1.03 \pm 0.07$. Full derivations are in [Technical PDF, Sections 1.2–1.4](/assets/pdf/01-multi-head-attention-dmft.pdf).
+Integrating out the Gaussian values $v_\ell$ via Wick's theorem yields closed equations for $\dot{m}$ and $\dot{C}$, including an $O(\eta^2)$ SGD diffusion term that survives as $d \to \infty$. On the plateau, residual orthogonal weight norm ($C_{11} - 2m_s^2 > 0$) softens the softmax instability and reduces the effective $\gamma(\eta)$, quantitatively accounting for the difference between the idealized slope $0.77$ and the empirical slope $1.06 \pm 0.06$. Full derivations are in [Technical PDF, Sections 1.2–1.4](/assets/pdf/01-multi-head-attention-dmft.pdf).
 :::
 
 This sets our baseline: in one-pass online learning, specialization requires $N \sim d \ln d$ samples. **Can reusing a finite dataset of size $N = \alpha d$ ($\alpha = O(1)$) break the symmetry at finite sample complexity?**
@@ -527,7 +538,7 @@ html`<div class="ojs-plot-grid">
       y: { label: "↑ Value", domain: [0, 0.5] },
       color: {
         domain: ["Specialization ε", "Decorrelation S₋"],
-        range: [plotTheme.navy, plotTheme.amber],
+        range: [plotTheme.crimson, plotTheme.amber],
         legend: true
       },
       marks: [
@@ -549,16 +560,16 @@ html`<div class="ojs-plot-grid">
       y: { label: "↑ Generalization error E_g", domain: [0, 0.4] },
       color: {
         domain: ["Specialized branch", "Symmetric branch"],
-        range: [plotTheme.amber, plotTheme.navy],
+        range: [plotTheme.navy, plotTheme.amber],
         legend: true
       },
       marks: [
         Plot.ruleY([0], { stroke: plotTheme.rule }),
         Plot.line(betaSeries.genData.filter(d => d.branch === "Specialized branch"), {
-          x: "alpha", y: "value", stroke: plotTheme.amber, strokeWidth: 2.2
+          x: "alpha", y: "value", stroke: plotTheme.navy, strokeWidth: 2.2
         }),
         Plot.line(betaSeries.genData.filter(d => d.branch === "Symmetric branch"), {
-          x: "alpha", y: "value", stroke: plotTheme.navy, strokeWidth: 2.0, strokeDasharray: "6,4"
+          x: "alpha", y: "value", stroke: plotTheme.amber, strokeWidth: 2.0, strokeDasharray: "6,4"
         }),
         Plot.tip(betaSeries.genData, Plot.pointerX({
           x: "alpha", y: "value", stroke: "branch",
@@ -618,7 +629,7 @@ html`<div class="ojs-plot-grid">
       y: { label: "↑ Value", domain: [0, 0.5] },
       color: {
         domain: ["Specialization ε", "Decorrelation S₋"],
-        range: [plotTheme.navy, plotTheme.amber],
+        range: [plotTheme.crimson, plotTheme.amber],
         legend: true
       },
       marks: [
@@ -640,16 +651,16 @@ html`<div class="ojs-plot-grid">
       y: { label: "↑ Generalization error E_g", domain: [0, 0.56] },
       color: {
         domain: ["Specialized branch", "Symmetric branch"],
-        range: [plotTheme.amber, plotTheme.navy],
+        range: [plotTheme.navy, plotTheme.amber],
         legend: true
       },
       marks: [
         Plot.ruleY([0], { stroke: plotTheme.rule }),
         Plot.line(LSeries.genData.filter(d => d.branch === "Specialized branch"), {
-          x: "alpha", y: "value", stroke: plotTheme.amber, strokeWidth: 2.2
+          x: "alpha", y: "value", stroke: plotTheme.navy, strokeWidth: 2.2
         }),
         Plot.line(LSeries.genData.filter(d => d.branch === "Symmetric branch"), {
-          x: "alpha", y: "value", stroke: plotTheme.navy, strokeWidth: 2.0, strokeDasharray: "6,4"
+          x: "alpha", y: "value", stroke: plotTheme.amber, strokeWidth: 2.0, strokeDasharray: "6,4"
         }),
         Plot.tip(LSeries.genData, Plot.pointerX({
           x: "alpha", y: "value", stroke: "branch",
@@ -667,23 +678,23 @@ html`<div class="ojs-plot-grid">
 
 At our reference point ($L = 3$, $\beta = 2.5$, $\rho = 0.05$), replica theory predicts that the specialized phase becomes globally favorable very early, reaching macroscopic onset ($\epsilon \ge 0.02$) at **$\alpha_{\mathrm{stat}} \approx 0.85$**.
 
-Does a real numerical optimizer actually find this global minimum? To test this, we minimize the finite-dimensional empirical risk ($d = 500$, 15 independent seeds per $\alpha$) with L-BFGS (`strong_wolfe` line search) under two different initializations. Toggle between the two tabs below:
+Does a real numerical optimizer actually find this global minimum? To test this, we minimize the finite-dimensional empirical risk ($d = 500$, $1200$ independent runs stratified uniformly across $\alpha \in [0.5, 12]$ on the free branch) with L-BFGS (`strong_wolfe` line search) under two different initializations. Toggle between the two tabs below:
 
 ::: {.panel-tabset .column-body-outset}
 
 ### Isotropic Random Initialization
 
-![RS theory vs. finite-$d$ ERM ($d = 500$, 15 seeds, individual runs in scatter) from an **isotropic random initialization**. Across $\alpha \in \lbrack 2, 7 \rbrack$, non-convexity splits the runs bimodally between specialized solutions and spurious local minima trapped near the symmetric branch.](img/fig04_erm_validation_isotropic.svg)
+![RS theory vs. finite-$d$ ERM ($d = 500$, $1200$ stratified runs across $\alpha \in \lbrack 0.5, 12 \rbrack$) from an **isotropic random initialization**. Across $\alpha \in \lbrack 2, 7 \rbrack$ (with rare traps up to $\alpha \approx 10$), non-convexity splits the runs bimodally between specialized solutions and spurious local minima trapped near the symmetric branch.](img/fig04_erm_validation_isotropic.svg)
 
 ### Informed Initialization
 
-![RS theory vs. finite-$d$ ERM ($d = 500$, 15 seeds) from an **informed initialization** inside the teacher basin ($W(0) = 0.8\,W^\star + \text{noise}$). Every single seed collapses tightly onto the RS curves across the entire range $\alpha \in \lbrack 0.5, 10 \rbrack$.](img/fig05_erm_validation_informed.svg)
+![RS theory vs. finite-$d$ ERM ($d = 500$, $1200$ stratified runs) from an **informed initialization** inside the teacher basin ($W(0) = 0.8\,W^\star + \text{noise}$). Every run collapses tightly onto the RS curves across the entire range $\alpha \in \lbrack 0.5, 12 \rbrack$.](img/fig05_erm_validation_informed.svg)
 
 :::
 
 The contrast is striking:
 
-* From an **informed initialization**, all 15 finite-$d$ runs fall right on top of the RS predictions for $(m_s, \epsilon)$, $f_{\mathrm{ERM}}$, and $\mathcal{E}_g$. This validates the RS description of the global minimum and rules out strong replica-symmetry-breaking effects in this regime.
+* From an **informed initialization**, all $1200$ finite-$d$ runs fall right on top of the RS predictions for $(m_s, \epsilon)$, $f_{\mathrm{ERM}}$, and $\mathcal{E}_g$. This validates the RS description of the global minimum and rules out strong replica-symmetry-breaking effects in this regime.
 * From an **isotropic random initialization**, however, the optimizer only matches the RS global minimum at both ends ($\alpha \le 1.0$ and $\alpha \ge 10$). Across the wide intermediate window **$\alpha \in [2,\, 7]$**, the seed scatter splits bimodally: some runs escape to the specialized branch, while many remain stuck in spurious local minima with training loss strictly above $f_{\mathrm{ERM}}$ and high generalization error.
 
 Equilibrium statistical mechanics tells us *where* the global minimum sits, and confirms that it exists already at $\alpha_{\mathrm{stat}} \approx 0.85$. It cannot tell us why gradient-based algorithms stall across $\alpha \in [2, 7]$, how fast they slow down, or whether stochastic noise can help them escape.

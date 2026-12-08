@@ -1,0 +1,533 @@
+---
+title: "Spontaneous Symmetry Breaking in Multi-Head Cross-Attention (Part III)"
+subtitle: "From $\\mathbb{Z}_2$ to $S_K$ symmetry: Potts–Landau barriers, partial traps, and $\\alpha/K$ collapse"
+author: "Matéo Roinard-Chauvet"
+date: "2026-12-03"
+draft: false
+bibliography: references.bib
+image: img/thumb_03_sk_complexity.svg
+---
+
+::: {.article-nav}
+::: {.resource-links}
+[Code on GitHub](https://github.com/MRoinCh/cross-attention-specialization){.btn .btn-outline-primary .btn-sm}
+[Technical PDF](/assets/pdf/01-multi-head-attention-dmft.pdf){.btn .btn-outline-secondary .btn-sm}
+:::
+::: {.series-nav}
+[In this series]{.series-nav-title}
+
+* [Part I — Online saddles, replica statics & the statistical–computational gap](/posts/01-attention-specialization-statics/)
+* [Part II — Dynamical Mean-Field Theory, critical slowing down & noise](/posts/02-attention-specialization-dmft/)
+* [Part III — From $\mathbb{Z}_2$ to $S_K$ symmetry, partial traps & $\alpha/K$ collapse]{.series-current}
+* [Part IV — Overparameterization, geometric frustration & cascades](/posts/04-overparameterization-frustration-cascades/)
+* [Part V — Trainable output weights & pruning–splitting transitions](/posts/05-trainable-weights-pruning/)
+:::
+:::
+
+In [Part I](/posts/01-attention-specialization-statics/) and [Part II](/posts/02-attention-specialization-dmft/), we solved the minimal "hydrogen atom" of multi-head cross-attention ($H = K = 2$): two identical heads breaking a discrete $\mathbb{Z}_2$ symmetry. Real Transformers, however, must simultaneously specialize across many distinct target features.
+
+In **Part III**, we scale the unified online, replica-symmetric (RS), and DMFT framework to general matched complexity $H = K \ge 3$ (with uniform output weights $a_h = 1$). Moving from $\mathbb{Z}_2$ ($K = 2$) to the permutation group $S_K$ ($K \ge 3$) is not merely quantitative—it changes the universality class of the transition:
+
+1. **Cubic Landau asymmetry ($K \ge 3$):** breaking $S_K$ symmetry behaves like a $q$-state Potts model rather than an Ising model, generating a cubic barrier, **first-order hysteresis** at larger weight decay, and **partially specialized traps** ($S_3 \to S_2 \times S_1$, $S_4 \to S_3 \times S_1$).
+2. **An $\alpha/K$ dynamical collapse:** training-set interpolation is controlled to leading order by the sample ratio per teacher head $\alpha/K$.
+3. **Onsager compensation:** exact dissection of the linearized DMFT instability kernel reveals that the noise-induced Gauss–Newton brake is almost exactly cancelled by retarded Onsager memory, leaving the decaying residual drive in control.
+
+## 1. From $\mathbb{Z}_2$ to $S_K$: Symmetry, Order Parameters, and the Cubic Invariant
+
+Consider $K \ge 2$ orthonormal teacher vectors ($\frac{1}{d}(w_k^\star)^\top w_{k'}^\star = \delta_{kk'}$) and $H = K$ student heads with uniform output weights $a_h = 1$:
+
+$$\begin{aligned}
+\hat{y}(X, v) &= \sum_{h=1}^{K} z_h(X, v), \qquad y(X, v) = \sum_{k=1}^{K} z_k^\star(X, v), \\
+\mathcal{H}(W; \mathcal{D}) &= \frac{1}{2}\sum_{\mu=1}^N \Delta_\mu(W)^2 + \frac{\rho_0}{2}\sum_{h=1}^{K}\|w_h\|^2.
+\end{aligned}$$
+
+Under joint student–teacher permutation symmetry $S_K$, every invariant $K \times K$ covariance, response, or memory matrix diagonalizes simultaneously in the orthonormal Helmert basis into **two irreducible sectors**—the global mode ($+$, multiplicity $1$) and the specialization sector ($\mathrm{spec}$, multiplicity $K - 1$)—reducing the macroscopic state to four scalar order parameters:
+
+| Symbol | Sector (multiplicity) | Geometric / Physical Meaning |
+| :--- | :--- | :--- |
+| $m_+$ | Global ($d_+ = 1$) | Alignment of the **average student head** with $\sum_k w_k^\star$ (equals $2m_s$ at $K = 2$, reaches $1$ at perfect recovery). |
+| $m_{\mathrm{spec}}$ | Specialization ($d_{\mathrm{spec}} = K - 1$) | **Contrast between matched and unmatched teachers**, $m_{\mathrm{diag}} - m_{\mathrm{off}}$ (equals $2\epsilon$ at $K = 2$; $0$ on the symmetric plateau, $1$ at perfect specialization). |
+| $S_+$ | Global ($d_+ = 1$) | Variance of the global mean head **orthogonal** to the teacher subspace. |
+| $S_{\mathrm{spec}}$ | Specialization ($d_{\mathrm{spec}} = K - 1$) | **Orthogonal decorrelation between heads**: heads spread apart in noise directions before aligning with teachers. |
+
+: Macroscopic order parameters of the $S_K$-symmetric multi-head theory ($H = K$). {tbl-colwidths="[12, 30, 58]"}
+
+### The Potts-Like Cubic Invariant
+
+In the online limit ($\alpha \to \infty$), expanding the gradient-flow ODEs around the symmetric plateau yields
+
+$$\frac{\mathrm{d} m_{\mathrm{spec}}}{\mathrm{d}\tilde{\tau}} = \gamma(K)\, m_{\mathrm{spec}} + \kappa(K)\, m_{\mathrm{spec}}^2 + O(m_{\mathrm{spec}}^3).$$
+
+At $K = 2$, $\mathbb{Z}_2$ symmetry ($m_{\mathrm{spec}} \leftrightarrow -m_{\mathrm{spec}}$) forces $\kappa(2) = 0$. For $K \ge 3$, however, the permutation group $S_K$ possesses a **cubic invariant**^[Just as in the $q$-state Potts model in statistical mechanics, a non-zero cubic invariant in the Landau free energy generically turns a continuous second-order transition into a discontinuous first-order transition with metastable states—unless smoothed by fluctuations or orthogonal noise decorrelation.]: $\kappa(3) = +0.389$ and $\kappa(4) = +0.533$ at $L = 3, \beta = 2.5$ (while $\gamma(K)$ decreases only mildly from $0.648$ to $0.530$). This cubic term breaks the symmetry between $+m_{\mathrm{spec}}$ and $-m_{\mathrm{spec}}$, accelerates 1-to-1 specialization once initiated, and generates a cubic barrier $-w_3 m_{\mathrm{spec}}^3$ in the equilibrium free energy $f_{\mathrm{ERM}}$.
+
+### Interactive $S_3$ Landau Landscape: Why Partial States Appear
+
+For $K = 3$, any $S_2$-invariant overlap perturbation in the $(K-1)=2$-dimensional zero-sum subspace is parameterized by $(q_1, q_2)$, where $q_1 = q_2$ corresponds to isotropic $S_3$ specialization and $q_2 = 0$ corresponds to a **partial $S_1 \times S_2$ state** (one head specialized, two hybridized). Expanding $f_{\mathrm{ERM}}$ around the symmetric branch yields the exact Landau potential
+
+$$f(q_1, q_2) = f_{\mathrm{sym}} + \frac{r}{2}(q_1^2 + q_2^2) - \frac{c_3}{4}\,q_1(q_1^2 + 3q_2^2) + \frac{u}{4}(q_1^2 + q_2^2)^2,$$
+
+where $r = \rho_0 - \alpha\gamma_{\mathrm{eff}}(3)$ decreases as $\alpha$ grows. Slide $r$ below to see how the cubic term creates a first-order barrier along $S_3$ ($\Delta f_{S_3} = \frac{4r^3}{27c_3^2}$) and a **saddle point of twice the height** ($\Delta f_{\mathrm{part}} = 2\Delta f_{S_3}$) along the partial $S_1 \times S_2$ axis—which is then stabilized at finite $\alpha$ by orthogonal decorrelation $S_B > 0$:
+
+```{ojs}
+//| echo: false
+mhPhase = FileAttachment("multihead_phase_explorer.json").json()
+k3Collapse = FileAttachment("multihead_dmft_k3_collapse.json").json()
+
+plotTheme = ({
+  navy: "#0E6391",
+  amber: "#D97706",
+  crimson: "#C83E37",
+  teal: "#1F8A70",
+  purple: "#6D28D9",
+  slate: "#64748B",
+  rule: "#cbd5e1",
+  base: {
+    width: 420,
+    height: 295,
+    marginTop: 28,
+    marginRight: 16,
+    marginLeft: 52,
+    marginBottom: 42,
+    grid: true,
+    style: {
+      fontSize: "12.5px",
+      fontFamily: "Inter, sans-serif",
+      background: "transparent",
+      color: "#57606a"
+    }
+  }
+})
+```
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof landauR = Inputs.range([-0.04, 0.50], {
+  value: 0.22,
+  step: 0.01,
+  label: "Control parameter (r)"
+})
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+landauData = {
+  const c3 = 1.5, u = 1.2;
+  const f = (q1, q2) =>
+    0.5 * landauR * (q1 * q1 + q2 * q2) -
+    0.25 * c3 * q1 * (q1 * q1 + 3 * q2 * q2) +
+    0.25 * u * Math.pow(q1 * q1 + q2 * q2, 2);
+
+  const grid = [];
+  const n = 60;
+  const qMin = -0.30, qMax = 1.15;
+  for (let i = 0; i < n; i++) {
+    const q1 = qMin + (i / (n - 1)) * (qMax - qMin);
+    for (let j = 0; j < n; j++) {
+      const q2 = qMin + (j / (n - 1)) * (qMax - qMin);
+      grid.push({ q1, q2, f: Math.max(-0.25, Math.min(0.25, f(q1, q2))) });
+    }
+  }
+
+  const slices = [];
+  for (let k = 0; k <= 140; k++) {
+    const rho = (k / 140) * 1.55;
+    const qIso = rho / Math.SQRT2;
+    slices.push({ rho, val: f(qIso, qIso), path: "Isotropic S₃ (q₁ = q₂)" });
+    slices.push({ rho, val: f(rho, 0), path: "Partial S₁ × S₂ (q₂ = 0)" });
+  }
+
+  // Exact stationary points of f(q1, q2) including the quartic term u
+  const barriers = [];
+  const minima = [];
+
+  // S_3 axis (q1 = q2 = q): 4 u q^2 - 3 c3 q + 2 r = 0
+  const discS3 = 9 * c3 * c3 - 32 * u * landauR;
+  if (discS3 > 0) {
+    const qBar = (3 * c3 - Math.sqrt(discS3)) / (8 * u);
+    const qMinS3 = (3 * c3 + Math.sqrt(discS3)) / (8 * u);
+    if (qBar > 0.015) barriers.push({ q1: qBar, q2: qBar, rho: qBar * Math.SQRT2, val: f(qBar, qBar) });
+    if (qMinS3 > 0.015) minima.push({ q1: qMinS3, q2: qMinS3, rho: qMinS3 * Math.SQRT2, val: f(qMinS3, qMinS3) });
+  }
+
+  // Partial S_1 x S_2 axis (q2 = 0): u q1^2 - (3/4) c3 q1 + r = 0
+  const discP = 0.5625 * c3 * c3 - 4 * u * landauR;
+  if (discP > 0) {
+    const q1Bar = (0.75 * c3 - Math.sqrt(discP)) / (2 * u);
+    if (q1Bar > 0.015) barriers.push({ q1: q1Bar, q2: 0, rho: q1Bar, val: f(q1Bar, 0) });
+  }
+
+  return { grid, slices, barriers, minima };
+}
+
+html`<div class="ojs-plot-grid" style="align-items: start;">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title" style="white-space: nowrap;">2D Landau potential f(q₁, q₂)</div>
+    <div style="min-height: 28px; display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #24292f; padding-top: 2px;">
+      <span style="display:inline-flex; align-items:center; gap:4px;">
+        <span style="width:8px; height:8px; border-radius:50%; background:#111827; display:inline-block;"></span>
+        Sym. (0,0)
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:4px;">
+        <span style="width:8px; height:8px; border-radius:50%; background:${plotTheme.crimson}; display:inline-block;"></span>
+        Barriers
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:4px;">
+        <span style="width:8px; height:8px; border-radius:50%; background:${plotTheme.navy}; display:inline-block;"></span>
+        S₃ min.
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:4px;">
+        <span style="width:12px; border-top:2.2px dashed ${plotTheme.navy}; display:inline-block;"></span>
+        S₃
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:4px;">
+        <span style="width:12px; border-top:2.2px dashed ${plotTheme.purple}; display:inline-block;"></span>
+        S₁×S₂
+      </span>
+    </div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      marginTop: 14,
+      grid: false,
+      x: { label: "q₁ (S₁ × S₂ axis) →", domain: [-0.30, 1.15] },
+      y: { label: "↑ q₂", domain: [-0.30, 1.15] },
+      color: { scheme: "RdBu", reverse: true, domain: [-0.22, 0.22], legend: false },
+      marks: [
+        Plot.contour(landauData.grid, { x: "q1", y: "q2", fill: "f", stroke: "#64748b", strokeOpacity: 0.25, thresholds: 18 }),
+        Plot.contour(landauData.grid, { x: "q1", y: "q2", value: "f", thresholds: [0], stroke: "#334155", strokeWidth: 1.1, strokeDasharray: "2,2" }),
+        // White halo + colored S_3 and S_1xS_2 axes
+        Plot.line([[0, 0], [1.05, 1.05]], { stroke: "#ffffff", strokeWidth: 3.6, strokeOpacity: 0.85 }),
+        Plot.line([[0, 0], [1.05, 1.05]], { stroke: plotTheme.navy, strokeWidth: 2.0, strokeDasharray: "6,3" }),
+        Plot.line([[0, 0], [1.10, 0]], { stroke: "#ffffff", strokeWidth: 3.6, strokeOpacity: 0.85 }),
+        Plot.line([[0, 0], [1.10, 0]], { stroke: plotTheme.purple, strokeWidth: 2.0, strokeDasharray: "3,3" }),
+        Plot.dot([{ q1: 0, q2: 0 }], { x: "q1", y: "q2", fill: "#111827", stroke: "#ffffff", strokeWidth: 1.5, r: 4.5 }),
+        Plot.dot(landauData.barriers, { x: "q1", y: "q2", fill: plotTheme.crimson, stroke: "#ffffff", strokeWidth: 1.8, r: 5.5 }),
+        Plot.dot(landauData.minima, { x: "q1", y: "q2", fill: plotTheme.navy, stroke: "#ffffff", strokeWidth: 1.8, r: 6.0 })
+      ]
+    })}
+  </div>
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title" style="white-space: nowrap;">1D cuts: S₃ vs partial S₁ × S₂</div>
+    <div style="min-height: 28px; display: flex; gap: 14px; font-size: 11px; color: #24292f; padding-top: 2px;">
+      <span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:11px; height:11px; border-radius:2px; background:${plotTheme.navy}; display:inline-block;"></span>
+        Isotropic S₃ (q₁ = q₂)
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:11px; height:11px; border-radius:2px; background:${plotTheme.purple}; display:inline-block;"></span>
+        Partial S₁ × S₂ (q₂ = 0)
+      </span>
+    </div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      marginTop: 14,
+      x: { label: "Order-parameter norm ‖q‖ →", domain: [0, 1.55] },
+      y: { label: "↑ f(q) − f_sym", domain: [-0.34, 0.14] },
+      color: {
+        domain: ["Isotropic S₃ (q₁ = q₂)", "Partial S₁ × S₂ (q₂ = 0)"],
+        range: [plotTheme.navy, plotTheme.purple],
+        legend: false
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule, strokeDasharray: "4,3" }),
+        Plot.line(landauData.slices, { x: "rho", y: "val", stroke: "path", strokeWidth: 2.4 }),
+        Plot.dot(landauData.barriers, { x: "rho", y: "val", fill: plotTheme.crimson, stroke: "#ffffff", strokeWidth: 1.6, r: 5.0 }),
+        Plot.dot(landauData.minima, { x: "rho", y: "val", fill: plotTheme.navy, stroke: "#ffffff", strokeWidth: 1.6, r: 5.2 }),
+        Plot.tip(landauData.slices, Plot.pointerX({
+          x: "rho", y: "val", stroke: "path",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+```
+
+::: {.callout-note}
+## Proof Sketch — $S_K$ Helmert Basis & Cubic Landau Potential (PDF Section 5.1–5.2 & Appendix H.1–H.4)
+An explicit orthonormal Helmert basis $U_K \in O(K)$ simultaneously diagonalizes every $S_K$-invariant covariance, response, and memory matrix into $(+, \mathrm{spec})$. Around the symmetric branch, the linear specialization threshold scales as $\alpha_{\mathrm{spin}}^{\mathrm{up}} \sim O(\rho_0)$, whereas orthogonal noise decorrelation scales as $\alpha_{\mathrm{decorr}} \sim O(\rho_0^2)$. Full derivations are in [Technical PDF, Section 5 & Appendix H](/assets/pdf/01-multi-head-attention-dmft.pdf).
+:::
+
+### Interactive $S_K$ Phase Explorer ($H = K \in \{2, 3, 4\}$)
+
+Switch between $K = 2, 3, 4$ below ($\beta = 2.5$, $L = 3$, $\rho_0 = 0.05$). Notice how increasing $K$ shifts the onset $\alpha_{\mathrm{stat}}(K)$ upward, more than doubles the orthogonal decorrelation peak $S_{\mathrm{spec}}$, and widens the window of trapped isotropic ERM runs—which track the **partial-symmetry RS branches** ($S_1 \times S_2$ for $K = 3$ and $S_1 \times S_3$ for $K = 4$, absent at $K = 2$)[^partial-trunc].
+
+[^partial-trunc]: The partial RS branch $S_1 \times S_2$ is plotted on $\alpha \in [2, 8]$ (and $S_1 \times S_3$ on $\alpha \in [2, 10]$): beyond $\alpha \approx 8$, forcing $m_B = 0$ on the hybridized pair at small $\rho_0 = 0.05$ causes its orthogonal noise to exceed $S_B > 1$ and degrades Picard convergence, precisely where empirical ERM runs escape to full $S_3$ recovery.
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof selectedK = Inputs.radio([2, 3, 4], {
+  value: 3,
+  format: (d) => `K = ${d} heads`,
+  label: "Complexity (H = K)"
+})
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+skSeries = {
+  const kStr = String(selectedK);
+  const alphas = mhPhase.rs_sk.alphas;
+  const cur = mhPhase.rs_sk.by_K[kStr];
+  const orderData = [];
+  const genData = [];
+  for (let i = 0; i < alphas.length; i++) {
+    orderData.push({ alpha: alphas[i], value: cur.m_spec[i], metric: "Specialization m_spec" });
+    orderData.push({ alpha: alphas[i], value: cur.S_spec[i], metric: "Decorrelation S_spec" });
+    genData.push({ alpha: alphas[i], value: cur.E_g_spec[i], branch: "RS specialized" });
+    genData.push({ alpha: alphas[i], value: cur.E_g_sym[i], branch: "RS symmetric" });
+  }
+
+  const partEntry = mhPhase.rs_partial_by_K ? mhPhase.rs_partial_by_K[kStr] : null;
+  const partialData = partEntry
+    ? partEntry.alphas.map((a, i) => ({ alpha: a, value: partEntry.E_g[i], branch: partEntry.label }))
+    : [];
+
+  const ermEntry = mhPhase.erm_by_K ? mhPhase.erm_by_K[kStr] : null;
+  const ermTrap = [];
+  const ermFull = [];
+  if (ermEntry) {
+    for (let i = 0; i < ermEntry.alphas.length; i++) {
+      const pt = { alpha: ermEntry.alphas[i], value: ermEntry.E_g[i], n_rec: ermEntry.n_rec[i] };
+      if (ermEntry.n_rec[i] < selectedK) ermTrap.push(pt);
+      else ermFull.push(pt);
+    }
+  }
+  const yMaxEg = selectedK === 2 ? 0.34 : (selectedK === 3 ? 0.52 : 0.68);
+  return { orderData, genData, partialData, partLabel: partEntry ? partEntry.label : null, ermTrap, ermFull, ermD: ermEntry ? ermEntry.d : null, yMaxEg };
+}
+
+html`<div class="ojs-plot-grid" style="align-items: start;">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title" style="white-space: nowrap;">Order parameters (H = K = ${selectedK})</div>
+    <div style="min-height: 58px; display: flex; align-items: flex-start; gap: 14px; font-size: 11.5px; color: #24292f; padding-top: 2px;">
+      <span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:11px; height:11px; border-radius:2px; background:${plotTheme.crimson}; display:inline-block;"></span>
+        Specialization m<sub>spec</sub>
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:11px; height:11px; border-radius:2px; background:${plotTheme.amber}; display:inline-block;"></span>
+        Decorrelation S<sub>spec</sub>
+      </span>
+    </div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      marginTop: 18,
+      x: { label: "Sample complexity α = N / d →", domain: [0.4, 12.2] },
+      y: { label: "↑ Value", domain: [0, 1.0] },
+      color: {
+        domain: ["Specialization m_spec", "Decorrelation S_spec"],
+        range: [plotTheme.crimson, plotTheme.amber],
+        legend: false
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule }),
+        Plot.line(skSeries.orderData, { x: "alpha", y: "value", stroke: "metric", strokeWidth: 2.3 }),
+        Plot.tip(skSeries.orderData, Plot.pointerX({
+          x: "alpha", y: "value", stroke: "metric",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title" style="white-space: nowrap;">RS vs ERM (K = ${selectedK}${skSeries.ermD ? `, d = ${skSeries.ermD}` : ""})</div>
+    <div style="min-height: 58px; display: grid; grid-template-columns: repeat(2, max-content); column-gap: 14px; row-gap: 4px; align-content: start; font-size: 11.5px; color: #24292f; padding-top: 2px;">
+      <span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:11px; height:11px; border-radius:2px; background:${plotTheme.navy}; display:inline-block;"></span>
+        RS specialized
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:11px; height:11px; border-radius:2px; background:${plotTheme.amber}; display:inline-block;"></span>
+        RS symmetric
+      </span>
+      ${skSeries.partLabel ? html`<span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:11px; height:11px; border-radius:2px; background:${plotTheme.purple}; display:inline-block;"></span>
+        ${skSeries.partLabel}
+      </span>` : ""}
+      <span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:9px; height:9px; border-radius:50%; background:${plotTheme.crimson}; opacity:0.55; display:inline-block;"></span>
+        ERM (trapped / partial)
+      </span>
+      <span style="display:inline-flex; align-items:center; gap:5px;">
+        <span style="width:9px; height:9px; border-radius:50%; background:${plotTheme.navy}; opacity:0.55; display:inline-block;"></span>
+        ERM (full recovery)
+      </span>
+    </div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      marginTop: 18,
+      x: { label: "Sample complexity α = N / d →", domain: [0.4, 12.2] },
+      y: { label: "↑ Generalization error E_g", domain: [0, skSeries.yMaxEg] },
+      color: {
+        domain: ["RS specialized", "RS symmetric"],
+        range: [plotTheme.navy, plotTheme.amber],
+        legend: false
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule }),
+        Plot.dot(skSeries.ermTrap, { x: "alpha", y: "value", fill: plotTheme.crimson, fillOpacity: 0.30, r: 2.3 }),
+        Plot.dot(skSeries.ermFull, { x: "alpha", y: "value", fill: plotTheme.navy, fillOpacity: 0.25, r: 2.2 }),
+        ...(skSeries.partialData.length ? [
+          Plot.line(skSeries.partialData, { x: "alpha", y: "value", stroke: plotTheme.purple, strokeWidth: 2.5, strokeDasharray: "7,3,2,3" })
+        ] : []),
+        Plot.line(skSeries.genData.filter(d => d.branch === "RS specialized"), {
+          x: "alpha", y: "value", stroke: plotTheme.navy, strokeWidth: 2.4
+        }),
+        Plot.line(skSeries.genData.filter(d => d.branch === "RS symmetric"), {
+          x: "alpha", y: "value", stroke: plotTheme.amber, strokeWidth: 2.0, strokeDasharray: "6,4"
+        }),
+        Plot.tip(skSeries.genData, Plot.pointerX({
+          x: "alpha", y: "value", stroke: "branch",
+          fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+```
+
+### First-Order Hysteresis and Partial-Symmetry Traps
+
+At small weight decay ($\rho_0 = 0.05$), early orthogonal decorrelation ($S_{\mathrm{spec}} > 0$) smooths the bare cubic potential so that the downward equilibrium curve stays continuous. Increasing $\rho_0$, however, reverses the scaling hierarchy ($\alpha_{\mathrm{spin}}^{\mathrm{up}} \sim O(\rho_0) < \alpha_{\mathrm{decorr}} \sim O(\rho_0^2)$): suppressing $S_{\mathrm{spec}}$ unlocks the upward spinodal jump and closes a genuine **first-order hysteresis loop** (left panel below).
+
+Meanwhile, in finite-$d$ isotropic ERM at $K = 3$ ($\rho_0 = 0.05$), metastability widens the statistical–computational gap dramatically: runs remain trapped for $\alpha \lesssim 3$, **partially specialized states** ($S_3 \to S_2 \times S_1$, recovering 1 or 2 teachers) dominate across $\alpha \in [3.5, 9.0]$, and full recovery only saturates above $\alpha \approx 12$. Solving the RS equations directly on the $S_1 \times S_2$ ansatz yields a branch passing straight through the empirical trapped cloud.
+
+![First-order hysteresis at $K = 4, \beta = 3.5$ as $\rho_0$ increases (left); generalization error of RS $S_3$ and partial RS $S_1 \times S_2$ branches vs. $1800$ stratified isotropic ERM runs at $K = 3$ (center); empirical fraction of runs recovering $0, 1, 2, 3$ teachers (right).](img/fig17_tricritical_and_partial_k3.svg){.column-page-inset}
+
+## 2. The $\alpha/K$ Scaling Collapse and Onsager Compensation
+
+In non-equilibrium DMFT, extending the exact discrete-time solver [@gerbelot2024rigorous] to $K = 3$ ($9 \times 9$ local softmax Jacobian with cyclic $\mathbb{Z}_K$ antithetic sampling^[Pairing each Monte-Carlo sample with its $K$ cyclic cluster-noise shifts cancels the $m_{\mathrm{spec}} = 0$ symmetry-breaking bias to machine precision at cost $\times K$ (Appendix H.6).]) again matches finite-$d$ gradient descent quantitatively. Yet a striking puzzle appears when comparing $K = 2$ and $K = 3$: **why does the dynamical growth rate $\gamma_{\mathrm{dyn}}(\alpha)$ drop by half between $K = 2$ and $K = 3$ when the online Lyapunov exponent $\gamma(K)$ decreases by only $13\%$?**
+
+The answer comes from linearizing the DMFT equations around the unspecialized manifold ($m_{\mathrm{spec}} \equiv 0$), which yields an exact closed Volterra equation:
+
+$$\partial_{\tilde{t}} m_{\mathrm{spec}}(\tilde{t}) = -\rho_0\, m_{\mathrm{spec}}(\tilde{t}) + \int_0^{\tilde{t}} \mathrm{d}s\,\mathcal{K}_{\mathrm{spec}}(\tilde{t}, s)\, m_{\mathrm{spec}}(s),$$
+
+where the instability kernel splits cleanly into **three competing physical mechanisms**:
+
+$$\mathcal{K}_{\mathrm{spec}}(\tilde{t}, s) = \alpha\Big[\underbrace{\gamma_{\mathrm{res}}(\tilde{t})}_{\text{residual drive}} - \underbrace{\gamma_{\mathrm{GN}}(\tilde{t})}_{\text{Gauss–Newton brake}}\Big]\delta(\tilde{t} - s) + \underbrace{\mathcal{K}_{\mathrm{spec}}^{\mathrm{ret}}(\tilde{t}, s)}_{\text{retarded Onsager}}\Theta(\tilde{t} - s).$$
+
+Because $Kd$ query parameters fit $N = \alpha d$ scalar targets, training-set interpolation—which shrinks the residuals $\Delta^\mu$ driving $\gamma_{\mathrm{res}}$—is governed to leading order by the **effective sample complexity $\alpha / K$**.
+
+### Interactive Collapse & Onsager Compensation
+
+Toggle the horizontal axis on the left between raw $\alpha$ and rescaled $\alpha / K$ to watch $K = 2$ and $K = 3$ collapse onto a universal onset ($\alpha/K \approx 0.55\text{--}0.68$). On the right, toggle the individual kernel terms at $K = 3, \alpha = 6$ to see how the Gauss–Newton brake ($-\alpha\gamma_{\mathrm{GN}} \approx -2$) and the retarded Onsager reaction ($\int \mathcal{K}_{\mathrm{ret}} \approx +2$) almost completely cancel each other:
+
+```{ojs}
+//| echo: false
+//| panel: input
+viewof xMode = Inputs.radio(["alpha", "alpha_over_K"], {
+  value: "alpha_over_K",
+  format: (d) => d === "alpha" ? "Raw α = N / d" : "Rescaled α / K",
+  label: "Collapse axis"
+})
+
+viewof kernelTerms = Inputs.checkbox(
+  ["Residual drive α γ_res", "GN brake −α γ_GN", "Onsager retarded ∫K_ret"],
+  {
+    value: ["Residual drive α γ_res", "GN brake −α γ_GN", "Onsager retarded ∫K_ret"],
+    label: "Included terms (K = 3, α = 6)"
+  }
+)
+```
+
+```{ojs}
+//| echo: false
+//| column: body-outset
+collapseSeries = {
+  const c = k3Collapse.collapse;
+  const pts = [];
+  for (const [tag, key] of [["K = 2", "K2"], ["K = 3", "K3"]]) {
+    const d = c[key];
+    const xs = xMode === "alpha" ? d.alphas : d.alpha_over_K;
+    for (let i = 0; i < xs.length; i++) {
+      pts.push({
+        x: xs[i],
+        y: d.gamma_norm[i],
+        lo: d.gamma_norm[i] - d.sem_norm[i],
+        hi: d.gamma_norm[i] + d.sem_norm[i],
+        series: tag
+      });
+    }
+  }
+
+  const dis = k3Collapse.dissection_K3_alpha6;
+  const kData = [];
+  const sumData = [];
+  const map = [
+    ["Residual drive α γ_res", dis.res_drive],
+    ["GN brake −α γ_GN", dis.gn_brake],
+    ["Onsager retarded ∫K_ret", dis.onsager_ret]
+  ];
+  const activeArrays = [];
+  for (const [name, arr] of map) {
+    if (!kernelTerms.includes(name)) continue;
+    activeArrays.push(arr);
+    for (let i = 0; i < dis.t.length; i++) {
+      kData.push({ t: dis.t[i], value: arr[i], term: name });
+    }
+  }
+  for (let i = 0; i < dis.t.length; i++) {
+    let s = -dis.rho0;
+    for (const arr of activeArrays) s += arr[i];
+    sumData.push({ t: dis.t[i], value: s, term: "Sum of selected (−ρ₀)" });
+  }
+  return { pts, kData, sumData };
+}
+
+html`<div class="ojs-plot-grid">
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title" style="white-space: nowrap;">Dynamical onset: ${xMode === "alpha" ? "raw α" : "α / K collapse"}</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: {
+        type: "log",
+        label: xMode === "alpha" ? "Sample complexity α = N / d →" : "Effective complexity α / K →",
+        domain: xMode === "alpha" ? [0.55, 10.5] : [0.28, 3.25],
+        ticks: xMode === "alpha" ? [0.6, 1, 2, 4, 6, 10] : [0.3, 0.5, 1, 2, 3],
+        tickFormat: (d) => String(d)
+      },
+      y: { label: "↑ γ_dyn(α) / γ(K)", domain: [-0.10, 1.05] },
+      color: { domain: ["K = 2", "K = 3"], range: [plotTheme.navy, plotTheme.amber], legend: true },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule, strokeDasharray: "4,3" }),
+        Plot.link(collapseSeries.pts, { x1: "x", x2: "x", y1: "lo", y2: "hi", stroke: "series", strokeWidth: 1.4 }),
+        Plot.line(collapseSeries.pts, { x: "x", y: "y", stroke: "series", strokeWidth: 2.3 }),
+        Plot.dot(collapseSeries.pts, { x: "x", y: "y", fill: "series", r: 3.8 }),
+        Plot.tip(collapseSeries.pts, Plot.pointerX({
+          x: "x", y: "y", stroke: "series", fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+  <div class="ojs-plot-card">
+    <div class="ojs-plot-title" style="white-space: nowrap;">Kernel dissection (K = 3, α = 6)</div>
+    ${Plot.plot({
+      ...plotTheme.base,
+      x: { label: "Time t →", domain: [0, 3.0] },
+      y: { label: "↑ Kernel contribution", domain: [-2.4, 4.8] },
+      color: {
+        domain: ["Residual drive α γ_res", "GN brake −α γ_GN", "Onsager retarded ∫K_ret", "Sum of selected (−ρ₀)"],
+        range: [plotTheme.teal, plotTheme.crimson, plotTheme.amber, plotTheme.navy],
+        legend: true,
+        columns: 2
+      },
+      marks: [
+        Plot.ruleY([0], { stroke: plotTheme.rule, strokeDasharray: "3,3" }),
+        Plot.line(collapseSeries.kData, { x: "t", y: "value", stroke: "term", strokeWidth: 2.2 }),
+        Plot.line(collapseSeries.sumData, { x: "t", y: "value", stroke: plotTheme.navy, strokeWidth: 2.5, strokeDasharray: "5,4" }),
+        Plot.tip([...collapseSeries.kData, ...collapseSeries.sumData], Plot.pointerX({
+          x: "t", y: "value", stroke: "term", fill: "#ffffff", strokeWidth: 1.5, fontSize: 12
+        }))
+      ]
+    })}
+  </div>
+</div>`
+```
+
+---
+
+Increasing complexity ($H = K \ge 3$) widens the statistical–computational gap dramatically through partial-symmetry traps and $\alpha/K$ interpolation. **Can giving the student more heads than teachers ($H = mK$, $m \ge 2$) cure these non-convex traps without paying an unbounded statistical cost?** And what happens when $H$ does not divide $K$, or when teachers have hierarchical strengths? These questions are the subject of [**Part IV: Overparameterization Without Divergence, Geometric Frustration, and Saddle-to-Saddle Cascades**](/posts/04-overparameterization-frustration-cascades/).
